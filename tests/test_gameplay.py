@@ -17,7 +17,6 @@ import pygame
 from rogue_td.config import ALL_MODES, BUILD, COMBAT, SAVE_PATH
 from rogue_td.game import RogueTD
 from rogue_td.models import Enemy, PoisonEffect, SpawnGroup, Tower
-from rogue_td.pathfinding import bfs_next_step
 
 
 class GameTests(unittest.TestCase):
@@ -47,24 +46,13 @@ class GameTests(unittest.TestCase):
         self.game.place_tower(x, y)
         return run.towers[-1]
 
-    def test_maps_and_wave_preview(self):
-        for mode in ALL_MODES:
-            for seed in (1001, 2026, 34567):
-                run = self.new_run(mode, seed)
-                for start in run.starts:
-                    for goal in run.exits:
-                        current = start
-                        visited = set()
-                        while current != goal and current not in visited:
-                            visited.add(current)
-                            current = bfs_next_step(
-                                run.grid, len(run.grid[0]), len(run.grid), current, goal)
-                        self.assertEqual(current, goal)
-                for wave in (1, 5, 10, 25, 50, 100):
-                    _, groups = self.game.preview_text_for_wave(wave)
-                    self.assertTrue(groups)
-                    self.assertTrue(all(g.count > 0 and g.hp > 0 for g in groups))
-                    self.assertEqual(any(g.boss for g in groups), wave % 5 == 0)
+    def test_wave_preview_matches_expected_boss_cadence(self):
+        self.new_run()
+        for wave in (1, 5, 10, 25, 50, 100):
+            _, groups = self.game.preview_text_for_wave(wave)
+            self.assertTrue(groups)
+            self.assertTrue(all(g.count > 0 and g.hp > 0 for g in groups))
+            self.assertEqual(any(g.boss for g in groups), wave % 5 == 0)
 
     def test_first_wave_and_rendering(self):
         run = self.new_run()

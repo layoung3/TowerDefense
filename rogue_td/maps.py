@@ -12,24 +12,24 @@ from .routing import MapLayout, MapRoute, expand_waypoints, validate_routes
 
 
 def _single_routes(rng):
-    # A winding single lane, with alternating long vertical sections.
-    rows = [rng.randint(2, 5), rng.randint(14, 17)]
+    # Vary the number and height of turns, leaving space between vertical legs.
+    turns = rng.randint(3, 5)
+    bands = [(2, 5), (14, 17)]
     if rng.randrange(2):
-        rows.reverse()
-    xs = [rng.randint(5, 7), rng.randint(12, 14),
-          rng.randint(19, 21), rng.randint(25, 27)]
-    points = [(1, rows[0])]
-    y = rows[0]
-    for x in xs:
+        bands.reverse()
+    xs = [5 + 5 * i + rng.randint(0, 2) for i in range(turns)]
+    y = rng.randint(*bands[0])
+    points = [(1, y)]
+    for i, x in enumerate(xs):
         points.append((x, y))
-        y = rows[1] if y == rows[0] else rows[0]
+        y = rng.randint(*bands[(i + 1) % 2])
         points.append((x, y))
     points.append((GRID_W - 2, y))
     return [MapRoute(expand_waypoints(points))], "assigned"
 
 
-def _branch_routes(rng, multi):
-    # Entrances merge into a trunk; two lanes split and rejoin before the exits.
+def _branch_routes(rng, multi, rejoin):
+    # Shared trunk with two genuine alternate lanes, with or without a rejoin.
     middle = rng.randint(8, 11)
     upper, lower = rng.randint(2, 5), rng.randint(14, 17)
     merge_x, split_x = rng.randint(5, 7), rng.randint(10, 12)
@@ -39,30 +39,77 @@ def _branch_routes(rng, multi):
         start_rows = [upper, lower]
         if rng.randrange(2):
             start_rows.insert(1, middle)
-    goal_rows = [middle]
-    if multi and rng.randrange(2):
+    goal_rows = [middle] if rejoin else [upper, lower]
+    if rejoin and multi and rng.randrange(2):
         goal_rows = [upper, lower]
-    policy = "assigned" if len(goal_rows) == 1 or rng.randrange(2) else "weighted"
+    policy = "assigned" if len(goal_rows) == 1 or (multi and rng.randrange(2)) else "weighted"
     routes = []
     for i, sy in enumerate(start_rows):
         goals = [goal_rows[i % len(goal_rows)]] if policy == "assigned" else goal_rows
         for gy in goals:
-            for lane in (upper, lower):
+            lanes = (upper, lower) if rejoin else (gy,)
+            for lane in lanes:
                 points = [(1, sy), (merge_x, sy), (merge_x, middle),
-                          (split_x, middle), (split_x, lane),
-                          (join_x, lane), (join_x, middle),
-                          (exit_x, middle), (exit_x, gy), (GRID_W - 2, gy)]
+                          (split_x, middle), (split_x, lane)]
+                if rejoin:
+                    points.extend([(join_x, lane), (join_x, middle),
+                                   (exit_x, middle), (exit_x, gy)])
+                points.append((GRID_W - 2, gy))
                 routes.append(MapRoute(expand_waypoints(points), rng.randint(1, 3)))
     return routes, policy
 
 
+def _independent_routes(rng):
+    # Separate lanes require defending more than one area of the map.
+    bands = [(2, 7), (12, 17)] if rng.randrange(2) else [(2, 5), (8, 11), (14, 17)]
+    routes = []
+    for low, high in bands:
+        rows = [low, high]
+        if rng.randrange(2):
+            rows.reverse()
+        y = rows[0]
+        points = [(1, y)]
+        for x in (rng.randint(5, 8), rng.randint(12, 16), rng.randint(22, 25)):
+            points.append((x, y))
+            y = rows[1] if y == rows[0] else rows[0]
+            points.append((x, y))
+        points.append((GRID_W - 2, y))
+        routes.append(MapRoute(expand_waypoints(points)))
+    return routes, "assigned"
+
+
+def _merging_routes(rng):
+    # Separate entrances join a single winding route to one goal.
+    middle = rng.randint(8, 11)
+    upper, lower = rng.randint(2, 5), rng.randint(14, 17)
+    starts = [upper, lower]
+    if rng.randrange(2):
+        starts.insert(1, middle)
+    merge_x = rng.randint(6, 8)
+    bend_x, last_x = rng.randint(13, 16), rng.randint(23, 26)
+    shared = [(merge_x, middle), (bend_x, middle), (bend_x, upper),
+              (last_x, upper), (last_x, lower), (GRID_W - 2, lower)]
+    return [MapRoute(expand_waypoints([(1, y), (merge_x, y), *shared]))
+            for y in starts], "assigned"
+
+
 def generate_map(mode, seed):
-    """Return a fully connected, reproducible map for the selected layout."""
+    """Return a reproducible map with valid routes for every terminal."""
     if mode not in (MODE_SINGLE, MODE_BRANCH, MODE_MULTI):
         raise ValueError("Unknown map mode")
     rng = random.Random(seed)
-    routes, policy = (_single_routes(rng) if mode == MODE_SINGLE
-                      else _branch_routes(rng, mode == MODE_MULTI))
+    if mode == MODE_SINGLE:
+        routes, policy = _single_routes(rng)
+    elif mode == MODE_BRANCH:
+        routes, policy = _branch_routes(rng, multi=False, rejoin=bool(rng.randrange(2)))
+    else:
+        topology = rng.randrange(4)
+        if topology == 0:
+            routes, policy = _independent_routes(rng)
+        elif topology == 1:
+            routes, policy = _merging_routes(rng)
+        else:
+            routes, policy = _branch_routes(rng, multi=True, rejoin=topology == 2)
     # Flip the entire network together; paths and terminal assignments stay valid.
     flip_x, flip_y = rng.randrange(2), rng.randrange(2)
     routes = [MapRoute(tuple((GRID_W - 1 - x if flip_x else x,

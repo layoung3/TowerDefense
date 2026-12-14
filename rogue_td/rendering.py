@@ -157,12 +157,25 @@ class RenderingMixin:
                 self.screen.blit(label, (px + (tile - label.get_width()) // 2,
                                          py + (tile - label.get_height()) // 2))
         if run.route_plan:
-            policy = "Assigned destinations" if run.route_policy == "assigned" else "Weighted destinations"
+            policy = "Assigned goals" if run.route_policy == "assigned" else "Weighted goals"
             info = f"Seed {run.map_seed} | {len(run.starts)} entrances | {len(run.exits)} goals | {len(run.route_plan)} routes | {policy}"
         else:
             info = "Legacy map — original routing"
         self.screen.blit(self.font_small.render(info, True, COL_TEXT),
                          (MARGIN_X, MARGIN_Y + GRID_H * tile + 12))
+        # Show each entrance's actual destination choices and combined weights.
+        if run.route_plan:
+            for i, start in enumerate(run.starts, 1):
+                weights = {}
+                for route in run.route_plan:
+                    if route.points[0] == start:
+                        goal = run.exits.index(route.points[-1]) + 1
+                        weights[goal] = weights.get(goal, 0) + route.weight
+                total = sum(weights.values())
+                choices = " / ".join(f"G{goal} {weight / total:.0%}"
+                                     for goal, weight in sorted(weights.items()))
+                text = self.font_small.render(f"S{i} → {choices}", True, COL_TEXT)
+                self.screen.blit(text, (MARGIN_X, MARGIN_Y + GRID_H * tile + 12 + i * 19))
 
     def draw_projectiles(self):
         for p in self.projectiles:

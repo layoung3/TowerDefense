@@ -11,6 +11,9 @@ class RouteTests(unittest.TestCase):
     def test_generated_networks_are_valid_and_reproducible(self):
         policies = set()
         exit_counts = set()
+        branch_exit_counts = set()
+        independent = False
+        merging = False
         for mode in ALL_MODES:
             for seed in range(64):
                 layout = generate_map(mode, seed)
@@ -21,14 +24,22 @@ class RouteTests(unittest.TestCase):
                 if mode == MODE_SINGLE:
                     self.assertEqual((len(layout.starts), len(layout.exits), len(layout.routes)), (1, 1, 1))
                 elif mode == MODE_BRANCH:
-                    self.assertEqual((len(layout.starts), len(layout.exits), len(layout.routes)), (1, 1, 2))
+                    self.assertEqual((len(layout.starts), len(layout.routes)), (1, 2))
+                    branch_exit_counts.add(len(layout.exits))
                     self.assertNotEqual(layout.routes[0].points, layout.routes[1].points)
                 else:
                     self.assertGreaterEqual(len(layout.starts), 2)
                     policies.add(layout.policy)
                     exit_counts.add(len(layout.exits))
+                    if len(layout.routes) == len(layout.starts):
+                        sets = [set(route.points) for route in layout.routes]
+                        independent |= all(not a.intersection(b) for i, a in enumerate(sets)
+                                           for b in sets[i+1:])
+                        merging |= len(layout.exits) == 1
         self.assertEqual(policies, {"assigned", "weighted"})
-        self.assertEqual(exit_counts, {1, 2})
+        self.assertEqual(exit_counts, {1, 2, 3})
+        self.assertEqual(branch_exit_counts, {1, 2})
+        self.assertTrue(independent and merging)
 
     def test_weighted_selection_and_assigned_goals(self):
         layout = generate_map(MODE_BRANCH, 42)

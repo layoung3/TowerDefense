@@ -17,6 +17,11 @@ T: targeting   Y: priority   F: 1x/2x speed
 S: save   Esc: menu   M: reroll before building or starting combat
 D: change difficulty on the leaderboard screen.
 
+MAPS: Single Path, Multi Entrances and Branching Path. Follow the arrows
+and the entrance-to-goal legend. The seed identifies the generated map.
+Use a separate extracted folder from the stable v1.6.0 build: new saves
+are not backward-compatible.
+
 Saved runs and local leaderboard records are written beside the executable.
 The original v1.5.9 game and its saves are not modified.
 

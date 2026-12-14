@@ -24,7 +24,7 @@ Menu: arrow keys, Enter, D for difficulty. Game: 1–7 select towers, left click
 
 ## Map layouts (development branch)
 
-Single Path is a winding single route. Branching Path splits one entrance into two alternate lanes that rejoin. Multi Entrances generates multiple entrances, one or two destinations, and alternate lanes; destinations can be assigned per entrance or selected by weighted routes. Arrows show allowed travel directions, S/G labels identify entrances and goals, and the map seed is displayed below the grid. Existing v1.6 saves retain their original layout and routing.
+Single Path is a winding single route. Branching Path splits one entrance into two alternate lanes that rejoin or lead to separate goals. Multi Entrances generates two or three entrances with one to three destinations, including independent lanes, merging paths and split networks; destinations can be assigned per entrance or selected by weighted routes. Arrows show allowed travel directions, S/G labels identify entrances and goals, and the map seed is displayed below the grid. The entrance-to-goal legend shows destination chances. Existing v1.6 saves retain their original layout and routing; new schema-4 saves cannot be opened in v1.6. Keep separate folders for stable and preview builds.
 
 ## Testing and legacy comparison
 
