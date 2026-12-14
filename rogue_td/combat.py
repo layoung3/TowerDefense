@@ -21,9 +21,7 @@ class CombatMixin:
             dx = e.gx - t.gx
             dy = e.gy - t.gy
             if dx * dx + dy * dy <= R2:
-                dist_to_exit = min(
-                    (abs(e.gx - ex) + abs(e.gy - ey) for ex, ey in r.exits)
-                )
+                dist_to_exit = self.routes().remaining((e.gx, e.gy), e.path_goal) - e.progress
                 cand.append((e, dist_to_exit))
         if not cand:
             return (None, dmg, rof, spec)
@@ -48,7 +46,7 @@ class CombatMixin:
             target = max(subset, key=lambda ed: ed[0].hp)[0]
         else:
             target = min(
-                subset, key=lambda ed: abs(ed[0].gx - t.gx) + abs(ed[0].gy - t.gy)
+                subset, key=lambda ed: (ed[0].gx - t.gx) ** 2 + (ed[0].gy - t.gy) ** 2
             )[0]
         return (target, dmg, rof, spec)
 

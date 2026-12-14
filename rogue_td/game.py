@@ -31,6 +31,7 @@ from .progression import ProgressionMixin
 from .effects import EffectsMixin
 from .rendering import RenderingMixin
 from .input import InputMixin
+from .pathfinding import RouteCache
 
 
 class RogueTD(
@@ -56,6 +57,7 @@ class RogueTD(
         self.font_small = pygame.font.SysFont("consolas", 16)
         self.font_big = pygame.font.SysFont("consolas", 28)
         self.running = True
+        self._route_cache = None
         self.state = "menu"
         self.menu_sel = 0
         self.mode_sel = 0
@@ -110,6 +112,12 @@ class RogueTD(
         self.state = "game"
         self.clear_save()
         self.log(f"{diff} run started")
+
+    def routes(self):
+        """Reuse route fields until the grid is replaced or a save is loaded."""
+        if self._route_cache is None or self._route_cache.grid is not self.run.grid:
+            self._route_cache = RouteCache(self.run.grid)
+        return self._route_cache
 
     def continue_run(self):
         if self.run:

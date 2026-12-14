@@ -1,16 +1,9 @@
 """Enemy spawning, movement and status effects."""
 
-from .config import (
-    GRID_W,
-    GRID_H,
-    COMBAT,
-)
+from .config import COMBAT
 from .models import (
     Enemy,
     SpawnGroup,
-)
-from .pathfinding import (
-    bfs_next_step,
 )
 
 
@@ -18,15 +11,8 @@ class EnemyMixin:
     """Enemy spawning, movement and status effects."""
 
     def enemy_to_exit(self, e):
-        r = self.run
-        best = None
-        bestd = 1000000000.0
-        for ex in r.exits:
-            d = abs(e.gx - ex[0]) + abs(e.gy - ex[1])
-            if d < bestd:
-                bestd = d
-                best = ex
-        return best
+        return min(self.run.exits,
+                   key=lambda goal: self.routes().remaining((e.gx, e.gy), goal))
 
     def spawn_from_group(self):
         r = self.run
@@ -96,9 +82,7 @@ class EnemyMixin:
             e.progress += spd * dt
             while e.progress >= 1.0:
                 e.progress -= 1.0
-                nx, ny = bfs_next_step(
-                    r.grid, GRID_W, GRID_H, (e.gx, e.gy), e.path_goal
-                )
+                nx, ny = self.routes().next_step((e.gx, e.gy), e.path_goal)
                 if (nx, ny) == (e.gx, e.gy):
                     break
                 e.gx, e.gy = (nx, ny)

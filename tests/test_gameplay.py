@@ -207,3 +207,23 @@ class GameTests(unittest.TestCase):
             self.game.tick_towers(0.1)
             self.assertEqual(tower.shots, 1)
             self.assertEqual(tower.hits, 3 if kind == "cannon" else 2)
+
+    def test_targeting_follows_actual_route_distance(self):
+        run = self.new_run()
+        # The upper enemy looks close to the exit but must travel around a U.
+        run.grid = [[0] * 7 for _ in range(5)]
+        for x in range(1, 6):
+            run.grid[1][x] = run.grid[3][x] = 1
+        run.grid[2][1] = 1
+        run.starts, run.exits = [(5, 1)], [(5, 3)]
+        early = Enemy(5, 1, 100, 100, 1, path_goal=(5, 3), id=1)
+        late = Enemy(3, 3, 100, 100, 1, path_goal=(5, 3), id=2)
+        run.enemies = [early, late]
+        tower = Tower("sniper", 4, 2)
+        self.assertIs(self.game.tower_targets(tower)[0], late)
+        tower.target_mode = "Last"
+        self.assertIs(self.game.tower_targets(tower)[0], early)
+        self.assertEqual(self.game.routes().next_step((5, 1), (5, 3)), (4, 1))
+        previous = self.game.routes()
+        run.grid = [row[:] for row in run.grid]
+        self.assertIsNot(previous, self.game.routes())
