@@ -6,7 +6,7 @@ A Python/Pygame tower defense and roguelike game. The original v1.5.9 includes r
 
 Visit [GitHub Releases](https://github.com/layoung3/TowerDefense/releases) and choose the latest stable release (or a labeled development prerelease for testing). Download its Windows x64 ZIP, extract it to a writable folder and double-click `RogueTD.exe`. No Python or installation wizard is required. The executable is unsigned; saves and scores stay in the extracted folder. Do not use the historical executable under `build/RogueTD/` for the updated game.
 
-Each qualified package has a release tag, exact source commit in the build information, and SHA-256 checksum. The v1.7.0 milestone adds explicit branching, merging and independent routes. The v1.8 development preview additionally supports crossing paths, toggleable route arrows, independent randomized entrance scheduling, new enemies and bosses, wave modifiers, and construction during combat. See [Windows packaging](docs/PACKAGING.md).
+Each qualified package has a release tag, exact source commit in the build information, and SHA-256 checksum. The v1.7.0 milestone adds explicit branching, merging and independent routes. The development preview additionally supports crossing paths, toggleable route arrows, independent randomized entrance scheduling, new enemies and bosses, wave modifiers, and construction during combat. See [Windows packaging](docs/PACKAGING.md).
 
 ## Run the modular development version from source
 
@@ -20,11 +20,11 @@ python -m pip install -r requirements.txt
 python -m rogue_td
 ```
 
-Menu: arrow keys, Enter, D for difficulty. Game: 1–7 select towers, left click to build/select, right click to sell, Space starts a wave, U upgrades, R unlocks, T/Y open targeting/priority menus, F speed, S save, Esc menu. A toggles directional arrows, I opens wave information, and M rerolls before the first wave or tower placement. Towers can be placed and sold while enemies are active; upgrade, unlock and wave-info dialogs pause combat. Launch with `python -m rogue_td --debug` for unranked testing, including the 0 shortcut to wave 50. In leaderboards, D switches difficulty.
+Menu: arrow keys, Enter, D for difficulty. Game: 1–7 select towers, left click to build/select, right click to sell, Space starts a wave, U upgrades, T/Y open targeting/priority menus, F speed, S save, Esc cancels placement first or returns to the menu. Scroll the right panel with the mouse wheel or PgUp/PgDn. A toggles directional arrows, I opens wave information, and M rerolls before the first wave or tower placement. Towers can be placed and sold while enemies are active; upgrade, targeting and wave-info dialogs pause combat. New runs use a pre-run loadout; permanent unlocks are purchased in the Tower Collection. Launch with `python -m rogue_td --debug` for unranked testing, including the 0 shortcut to wave 50. In leaderboards, D switches difficulty.
 
 ## Map layouts
 
-Single Path is a winding single route. Branching Path splits one entrance into two alternate lanes that rejoin or lead to separate goals. Multi Entrances generates two or three entrances with one to three destinations, including independent lanes, merging paths and split networks; destinations can be assigned per entrance or selected by weighted routes. Arrows show allowed travel directions, S/G labels identify entrances and goals, and the map seed is displayed below the grid. The entrance-to-goal legend shows destination chances. Existing saves retain their layout and routing; new schema-6 saves cannot be opened in earlier versions. Use separate folders for different versions if you need to retain older saves.
+Single Path is a winding single route. Branching Path splits one entrance into two alternate lanes that rejoin or lead to separate goals. Multi Entrances generates two or three entrances with one to three destinations, including independent lanes, merging paths and split networks; destinations can be assigned per entrance or selected by weighted routes. Arrows show allowed travel directions, S/G labels identify entrances and goals, and the map seed is displayed below the grid. The entrance-to-goal legend shows destination chances. Existing saves retain their layout and routing; new schema-7 saves cannot be opened in earlier versions. Use separate folders for different versions if you need to retain older saves.
 
 ## Testing and legacy comparison
 
@@ -39,3 +39,7 @@ Development: [contributing](CONTRIBUTING.md) · [architecture](docs/ARCHITECTURE
 See [CP04 development notes](docs/CP04.md) for new enemies, bosses, spawn pacing and save compatibility.
 
 Tower menus (U/T/Y) use mouse clicks, number shortcuts or arrow keys and Enter. They pause active combat. Skeletons appear from wave 10 and revive once at half health after three simulation seconds; rewards are paid only on final defeat.
+
+## Permanent progression (CP05)
+
+From New Game, choose up to four unlocked towers. The Tower Collection lets you spend boss tokens earned on boss defeats (wave 5 = 1, wave 10 = 2, etc.). Arrow and Cannon are free starters; new runs no longer unlock towers with run coins. The local profile `rogue_td_profile.json` is stored beside your executable; copy it to a newer extracted folder to retain tokens, unlocks and loadout. Existing pre-CP05 saves keep their original in-run unlock behavior and do not earn tokens. See [CP05](docs/CP05.md).

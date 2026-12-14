@@ -2,7 +2,7 @@
 
 import pygame
 from .tower_menu import menu_options, menu_layout
-from .account import LOADOUT_LIMIT, TOWER_COSTS
+from .account import LOADOUT_LIMIT
 from .config import (
     SCREEN_W,
     SIDEBAR_W,
@@ -50,6 +50,7 @@ class InputMixin:
                     self.running = False
 
     def loadout_toggle(self, key):
+        self.loadout_status = "Choose towers for your next run."
         if key not in self.profile.unlocked:
             self.loadout_status = "Locked — purchase it with boss tokens first."
         elif key in self.loadout_draft:

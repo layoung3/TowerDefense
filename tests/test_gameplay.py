@@ -1,6 +1,7 @@
 """Representative behavior tests for the modular game, using headless SDL."""
 
 import json
+from dataclasses import replace
 import os
 import random
 import tempfile
@@ -16,6 +17,7 @@ import pygame
 
 from rogue_td.config import ALL_MODES, BUILD, COMBAT, SAVE_PATH
 from rogue_td.game import RogueTD
+from rogue_td.account import PROFILE_PATH, LOADOUT_LIMIT
 from rogue_td.tower_menu import menu_layout
 from rogue_td.targeting import TARGET_MODES, PRIORITIES
 from rogue_td.maps import generate_map
@@ -71,7 +73,7 @@ class GameTests(unittest.TestCase):
         self.assertEqual(run.ui_mode, "recap")
         self.game.draw_game()
 
-    def test_upgrade_unlock_and_relic(self):
+    def test_upgrade_relic_and_no_in_run_unlock(self):
         run = self.new_run()
         run.coins = 10000
         tower = self.place_arrow()
@@ -81,8 +83,8 @@ class GameTests(unittest.TestCase):
         self.game.apply_upgrade_choice(0)
         self.assertGreater(tower.dmg_mod, 0)
         self.game.open_unlocks()
-        self.game.apply_unlock_choice(0)
-        self.assertTrue(run.unlocked["frost"])
+        self.assertEqual(run.ui_mode, "none")
+        self.assertFalse(run.unlocked["frost"])
         self.game.open_relic_modal()
         self.game.apply_relic_choice(0)
         self.assertTrue(run.relics or run.lives > 20)
@@ -140,7 +142,7 @@ class GameTests(unittest.TestCase):
             return run
         normal = simulate(False, 240)
         fast = simulate(True, 120)
-        self.assertEqual(normal, fast)
+        self.assertEqual(normal, replace(fast, run_id=normal.run_id))
         self.game.state = "menu"
         self.game.update_game(60)
         self.assertEqual(fast.sim_time, normal.sim_time)
@@ -270,10 +272,11 @@ class GameTests(unittest.TestCase):
         restored = RogueTD()
         self.assertIsNotNone(restored.run)
         self.assertFalse(restored.run.ranked)
+        self.assertTrue(restored.run.legacy_loadout)
         self.assertEqual(restored.run.coins, run.coins)
         self.assertEqual(restored.run.enemies[0].dots[0].tower_id, 0)
         self.assertTrue(restored.save_run())
-        self.assertEqual(json.loads(Path(SAVE_PATH).read_text())["schema"], 6)
+        self.assertEqual(json.loads(Path(SAVE_PATH).read_text())["schema"], 7)
 
     def test_poison_from_sold_tower_cannot_credit_replacement(self):
         run = self.new_run()
@@ -462,7 +465,7 @@ class GameTests(unittest.TestCase):
             if entrances > 1:
                 self.assertGreater(len({lane.next_at for lane in lanes}), 1)
 
-    def test_combat_construction_upgrade_unlock_and_save(self):
+    def test_combat_construction_upgrade_and_save(self):
         run = self.new_run()
         run.coins = 1000
         self.game.start_wave()
@@ -481,10 +484,9 @@ class GameTests(unittest.TestCase):
         self.game.apply_upgrade_choice(0)
         self.assertAlmostEqual(tower.dmg_mod, 0.1)
         self.game.open_unlocks()
-        self.assertEqual(run.ui_mode, "unlock")
-        self.game.apply_unlock_choice(0)
-        self.assertTrue(run.unlocked["frost"])
-        self.game.selected_tkey = "frost"
+        self.assertEqual(run.ui_mode, "none")
+        self.assertFalse(run.unlocked["frost"])
+        self.game.selected_tkey = "cannon"
         x, y = next((x, y) for y, row in enumerate(run.grid) for x, tile in enumerate(row)
                     if tile == 2 and (x, y) != (tower.gx, tower.gy))
         self.game.place_tower(x, y)
@@ -524,12 +526,13 @@ class GameTests(unittest.TestCase):
         self.assertEqual(restored.run.route_plan, run.route_plan)
         self.assertEqual(restored.run.enemies, run.enemies)
         self.assertTrue(restored.run.show_arrows)
+        self.assertTrue(restored.run.legacy_loadout)
         restored.continue_run()
         restored.update_game(0.1)
         self.assertEqual(sum(g.count for g in restored.run.spawn_groups), remaining)
         validate_schedule(restored.run.spawn_lanes, restored.run.spawn_groups, len(run.starts))
         self.assertTrue(restored.save_run())
-        self.assertEqual(json.loads(Path(SAVE_PATH).read_text())["schema"], 6)
+        self.assertEqual(json.loads(Path(SAVE_PATH).read_text())["schema"], 7)
 
     def test_targeting_and_priority_menu_choices(self):
         run = self.new_run()
@@ -634,3 +637,69 @@ class GameTests(unittest.TestCase):
             circle.assert_not_called()
         self.game.handle_game_event(pygame.event.Event(pygame.KEYDOWN, key=pygame.K_ESCAPE))
         self.assertEqual(self.game.state, "menu")
+
+    def test_boss_tokens_persist_and_cannot_be_reclaimed(self):
+        run = self.new_run()
+        run.wave = 5
+        tower = self.place_arrow()
+        self.game.spawn_enemy(0, SpawnGroup("iron_warden", 1, 20, 0, boss=True))
+        self.assertTrue(self.game.save_run())
+        self.game.deal_damage(tower, run.enemies[0], 100, self.game.specs["arrow"])
+        self.assertEqual(self.game.profile.currency, 1)
+        restored = RogueTD()
+        self.assertEqual(restored.profile.currency, 1)
+        restored.deal_damage(restored.run.towers[0], restored.run.enemies[0], 100, restored.specs["arrow"])
+        self.assertEqual(restored.profile.currency, 1)
+        restored.run.wave = 10
+        restored.spawn_enemy(0, SpawnGroup("aegis_keeper", 1, 20, 0, boss=True))
+        restored.deal_damage(restored.run.towers[0], restored.run.enemies[0], 100, restored.specs["arrow"])
+        self.assertEqual(restored.profile.currency, 3)
+        self.assertTrue(restored.purchase_tower("frost"))
+        self.assertEqual(restored.profile.currency, 2)
+        self.assertFalse(restored.purchase_tower("frost"))
+        self.assertFalse(restored.purchase_tower("sniper"))
+        self.assertTrue(restored.save_loadout(["frost", "arrow"]))
+        again = RogueTD()
+        self.assertEqual(again.profile.loadout, ["frost", "arrow"])
+        self.assertEqual(again.profile.currency, 2)
+        # Previously saved runs do not gain a tower purchased later.
+        self.assertFalse(again.run.unlocked["frost"])
+        self.assertEqual(again.run.loadout, ["arrow", "cannon"])
+
+    def test_loadout_menu_and_slot_restrictions(self):
+        self.game.profile.currency = 20
+        for key in ("frost", "poison", "storm", "chain", "sniper"):
+            self.assertTrue(self.game.purchase_tower(key))
+        self.game.open_loadout(True)
+        self.game.draw_loadout()
+        for key in ("frost", "poison", "storm"):
+            self.game.loadout_toggle(key)
+        self.assertEqual(len(self.game.loadout_draft), LOADOUT_LIMIT)
+        self.assertNotIn("storm", self.game.loadout_draft)
+        self.game.loadout_toggle("arrow")
+        self.game.loadout_toggle("storm")
+        self.game.handle_loadout_event(pygame.event.Event(pygame.KEYDOWN, key=pygame.K_RETURN))
+        run = self.game.run
+        self.assertEqual(run.loadout, ["cannon", "frost", "poison", "storm"])
+        self.assertFalse(run.unlocked["arrow"])
+        self.game.handle_game_event(pygame.event.Event(pygame.KEYDOWN, key=pygame.K_1))
+        self.assertEqual(self.game.selected_tkey, "cannon")
+        self.game.handle_game_event(pygame.event.Event(pygame.KEYDOWN, key=pygame.K_5))
+        self.assertEqual(self.game.selected_tkey, "cannon")
+        self.assertFalse(self.game.save_loadout([]))
+        self.assertFalse(self.game.save_loadout(["arrow"] * 2))
+
+    def test_debug_and_corrupt_profile_do_not_award_currency(self):
+        self.game.debug = True
+        run = self.new_run()
+        run.wave = 5
+        tower = self.place_arrow()
+        self.game.spawn_enemy(0, SpawnGroup("iron_warden", 1, 20, 0, boss=True))
+        self.game.deal_damage(tower, run.enemies[0], 100, self.game.specs["arrow"])
+        self.assertEqual(self.game.profile.currency, 0)
+        self.assertFalse(Path(PROFILE_PATH).exists())
+        Path(PROFILE_PATH).write_text("{broken", encoding="utf-8")
+        restored = RogueTD()
+        self.assertTrue(restored.profile_read_only)
+        self.assertFalse(restored.save_loadout(["arrow"]))
+        self.assertEqual(Path(PROFILE_PATH).read_text(), "{broken")

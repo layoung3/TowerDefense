@@ -1,7 +1,7 @@
 """Local account progression, independent from run coins and save slots."""
 
-from dataclasses import dataclass, field
-from pathlib import Path
+from copy import deepcopy
+from dataclasses import asdict, dataclass, field
 from .persistence import _read_json, _write_json
 
 PROFILE_PATH = "rogue_td_profile.json"
@@ -61,7 +61,6 @@ class AccountMixin:
             self.log("Profile unreadable; original file retained. Progression disabled.")
 
     def commit_profile(self, profile):
-        from dataclasses import asdict
         if self.profile_read_only or self.debug:
             self.log("Profile progression unavailable in this session.")
             return False
@@ -75,7 +74,6 @@ class AccountMixin:
         return True
 
     def purchase_tower(self, key):
-        from copy import deepcopy
         if key not in TOWER_COSTS or key in self.profile.unlocked:
             return False
         cost = TOWER_COSTS[key]
@@ -91,7 +89,6 @@ class AccountMixin:
         return True
 
     def save_loadout(self, keys):
-        from copy import deepcopy
         profile = deepcopy(self.profile)
         profile.loadout = list(keys)
         if self.debug:
@@ -105,7 +102,6 @@ class AccountMixin:
         return self.commit_profile(profile)
 
     def award_boss_currency(self, enemy):
-        from copy import deepcopy
         run = self.run
         if (not enemy.boss or not run.ranked or self.debug or not run.run_id
                 or run.legacy_loadout or run.wave < 5 or run.wave % 5):

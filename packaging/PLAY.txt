@@ -12,10 +12,12 @@ https://github.com/layoung3/TowerDefense/releases
 CONTROLS
 Menu: Up/Down, Enter, Left/Right for map type, D for difficulty.
 1-7: select tower   Left click: build/select   Right click: sell
-Space: start wave   U: upgrade   R: unlock
+Space: start wave   U: upgrade   R: legacy run unlock only
 T: targeting menu   Y: priority menu   F: 1x/2x speed
 U/T/Y menus: click an option, press its number, or use arrows + Enter.
-S: save   Esc: menu   M: reroll before building or starting combat
+S: save   Esc: cancel placement first, otherwise menu
+M: reroll before building or starting combat
+Right panel: mouse wheel over sidebar or Page Up/Page Down to scroll.
 A: toggle route arrows   I: wave information
 Build and sell during combat; upgrade, unlock, targeting, priority and
 information menus pause it. Skeletons revive once at their death location.
@@ -24,7 +26,7 @@ D: change difficulty on the leaderboard screen.
 MAPS: Single Path, Multi Entrances and Branching Path. Follow the arrows
 and the entrance-to-goal legend. The seed identifies the generated map.
 Use a separate extracted folder from earlier builds. This preview writes
-schema-6 saves; earlier builds cannot load them.
+schema-7 saves; earlier builds cannot load them.
 
 Saved runs and local leaderboard records are written beside the executable.
 The original v1.5.9 game and its saves are not modified.
@@ -33,3 +35,10 @@ Developers can run RogueTD.exe --debug from a terminal for unranked testing.
 
 See BUILD-INFO.txt for the exact source commit. The game source is MIT
 licensed; bundled third-party components retain their own licenses.
+
+PERMANENT PROGRESSION
+New Game opens the loadout screen. Choose 1–4 unlocked towers before playing.
+Boss tokens are earned on defeat of each boss in a new ranked run (1 at
+wave 5, 2 at wave 10, etc.). Spend them in Tower Collection / Loadout.
+Keep rogue_td_profile.json when moving to a newer extracted folder.
+Older saved runs keep the legacy tower rules and do not award boss tokens.

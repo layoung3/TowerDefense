@@ -58,3 +58,7 @@ CP03B is accepted for main integration. The directional arrows are useful; keep 
 - Avoid additional main releases or routine downloadable previews until the next consolidated playable milestone is ready for owner review.
 
 CP03C and CP04A–E are implemented in the development cycle; see [CP04 notes](CP04.md). CP04F qualifies the combined candidate before one development preview. The stable main release remains v1.7.0 until owner acceptance.
+
+### CP05 — owner feedback and progression
+
+Scrollable right sidebar, no placement hover preview while inactive, Escape cancels placement before returning to menu. Permanent profile, boss currency and four-slot pre-run loadouts are implemented; see [CP05](CP05.md). CP06 tower specializations and new towers remain deferred until the CP05 preview is reviewed.

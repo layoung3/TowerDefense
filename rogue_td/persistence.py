@@ -169,6 +169,9 @@ class PersistenceMixin:
                 payload = data["run"]
             else:
                 raise ValueError("Unsupported save schema")
+            if schema < 7:
+                # Pre-CP05 runs retain their in-run unlocks and cannot earn account tokens.
+                payload = {**payload, "run_id": "", "legacy_loadout": True, "loadout": []}
             run = _decode_run(payload)
             selected = data.get("selected_tkey")
             if selected is not None and selected not in self.specs:

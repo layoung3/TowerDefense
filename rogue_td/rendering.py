@@ -343,7 +343,7 @@ class RenderingMixin:
         if not run.ranked:
             add("Unranked run")
         add("Controls", self.font, gap=5)
-        add("1–7 select | U upgrade | T targeting | Y priority" + (" | R unlock" if run.legacy_loadout else ""))
+        add(("1–7 select" if run.legacy_loadout else "1–4 select") + " | U upgrade | T targeting | Y priority" + (" | R unlock" if run.legacy_loadout else ""))
         add("Space start | RMB sell | F speed | A arrows | I wave info")
         add("M reroll | S save | Esc cancel/menu | Wheel / PgUp / PgDn scroll", gap=8)
         if self.debug:
