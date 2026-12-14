@@ -102,6 +102,19 @@ class SpawnGroup:
 
 
 @dataclass
+class SpawnTicket:
+    group_index: int
+    gap_after: float
+
+
+@dataclass
+class SpawnLane:
+    entrance: int
+    next_at: float
+    pending: List[SpawnTicket] = field(default_factory=list)
+
+
+@dataclass
 class FloatingText:
     x: float
     y: float
@@ -166,3 +179,5 @@ class RunState:
     route_plan: List[MapRoute] = field(default_factory=list)
     route_policy: str = "legacy"
     map_seed: int | None = None
+    show_arrows: bool = True
+    spawn_lanes: List[SpawnLane] = field(default_factory=list)

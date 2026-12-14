@@ -1,13 +1,13 @@
 """Original gameplay constants and presentation defaults."""
 
-VERSION = "Rogue TD v1.7.0"
+VERSION = "Rogue TD v1.8-dev"
 SCREEN_W, SCREEN_H = (1280, 720)
 FPS = 60
 GRID_W, GRID_H = (34, 20)
 MARGIN_X, MARGIN_Y = (24, 24)
 SIDEBAR_W = 320
 SAVE_PATH = "rogue_td_save.json"
-SAVE_SCHEMA = 4
+SAVE_SCHEMA = 5
 LEADERBOARD_PATH = "rogue_td_leaderboards.json"
 COL_BG = (18, 18, 22)
 COL_TEXT = (235, 240, 255)

@@ -12,9 +12,8 @@ from .config import (
     BUILD,
     COMBAT,
 )
-from .models import (
-    SpawnGroup,
-)
+from .models import SpawnGroup
+from .spawning import plan_spawns
 
 
 class WaveMixin:
@@ -96,7 +95,8 @@ class WaveMixin:
                 )
         return (lines, groups)
 
-    def spawn_gap_for_wave(self, wave):
+    def spawn_gap_for_wave(self, wave, rng=None):
+        rng = rng if rng is not None else random
         speed_wave = min(max(1, wave), 50)
         progress = (speed_wave - 1) / 49.0
         min_gap = 1.45 + (0.64 - 1.45) * progress
@@ -107,9 +107,9 @@ class WaveMixin:
         elif wave <= 5:
             min_gap, max_gap = 1.35, 2.15
 
-        gap = random.uniform(min_gap, max_gap)
-        if random.random() < 0.22:
-            gap += random.uniform(0.35, 1.35)
+        gap = rng.uniform(min_gap, max_gap)
+        if rng.random() < 0.22:
+            gap += rng.uniform(0.35, 1.35)
         return gap
 
     def start_is_clear(self, start_index, etype=None):
@@ -138,12 +138,20 @@ class WaveMixin:
         # A new wave starts with all towers ready to fire.
         for tower in r.towers:
             tower.last_shot = -1e9
-        r.next_spawn_t = r.sim_time + self.spawn_gap_for_wave(r.wave)
+        r.next_spawn_t = r.sim_time
+        self.prepare_spawn_lanes()
         self.log(f"Wave {r.wave} begins!")
+
+    def prepare_spawn_lanes(self):
+        r = self.run
+        r.spawn_lanes = plan_spawns(r.spawn_groups, len(r.starts),
+                                   r.map_seed or 0, r.wave, r.sim_time,
+                                   self.spawn_gap_for_wave)
 
     def finish_wave(self):
         r = self.run
         r.phase = BUILD
+        r.spawn_lanes.clear()
         r.wave_clear_at = 0.0
         base_reward = {"Easy": 95, "Normal": 90, "Hard": 85}[r.difficulty]
         reward = base_reward + 12 * r.wave + int(8 * math.sqrt(r.wave))

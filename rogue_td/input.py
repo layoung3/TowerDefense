@@ -63,6 +63,9 @@ class InputMixin:
     def handle_game_event(self, ev):
         r = self.run
         if ev.type == pygame.KEYDOWN:
+            if ev.key == pygame.K_a:
+                r.show_arrows = not r.show_arrows
+                return
             if r.ui_mode == "upgrade":
                 if ev.key in (pygame.K_ESCAPE, pygame.K_BACKSPACE):
                     r.ui_mode = "none"
@@ -141,6 +144,7 @@ class InputMixin:
                 r.map_seed = layout.seed
                 r.towers.clear()
                 r.enemies.clear()
+                r.spawn_lanes.clear()
                 self.ftexts.clear()
                 self.projectiles.clear()
                 self.log("Map rerolled.")
@@ -149,6 +153,7 @@ class InputMixin:
                 r.wave = 50
                 r.enemies.clear()
                 r.spawn_groups.clear()
+                r.spawn_lanes.clear()
                 r.wave_clear_at = 0.0
                 self.log("Test mode: jumped to wave 50. Press SPACE to start.")
             elif ev.key in (

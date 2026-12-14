@@ -86,7 +86,8 @@ class RenderingMixin:
                     pygame.draw.rect(self.screen, COL_PATH, (px, py, T - 1, T - 1))
                 elif cell == 2:
                     pygame.draw.rect(self.screen, COL_PAD, (px, py, T - 1, T - 1))
-        self.draw_route_directions()
+        if r.show_arrows:
+            self.draw_route_directions()
         for sx, sy in r.starts:
             px, py = self.grid_to_px(sx, sy)
             pygame.draw.rect(self.screen, COL_START, (px, py, T - 1, T - 1))
@@ -338,7 +339,7 @@ class RenderingMixin:
                 self.screen.blit(self.font_small.render(line, True, COL_TEXT), (x, y))
                 y += 18
             y += 6
-        controls = "1-7 select | T targeting | Y priority | U upgrade | R unlock | M reroll map | SPACE start | RMB sell | F toggle 2x | S save | ESC menu"
+        controls = "1-7 select | T targeting | Y priority | U upgrade | R unlock | M reroll map | SPACE start | RMB sell | F toggle 2x | A arrows | S save | ESC menu"
         if self.debug:
             controls += " | 0 test wave 50"
         if not r.ranked:

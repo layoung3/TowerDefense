@@ -14,6 +14,7 @@ class RouteTests(unittest.TestCase):
         branch_exit_counts = set()
         independent = False
         merging = False
+        crossing = False
         for mode in ALL_MODES:
             for seed in range(64):
                 layout = generate_map(mode, seed)
@@ -36,10 +37,12 @@ class RouteTests(unittest.TestCase):
                         independent |= all(not a.intersection(b) for i, a in enumerate(sets)
                                            for b in sets[i+1:])
                         merging |= len(layout.exits) == 1
+                        if len(sets) == 2 and len(sets[0] & sets[1]) == 1:
+                            crossing = True
         self.assertEqual(policies, {"assigned", "weighted"})
         self.assertEqual(exit_counts, {1, 2, 3})
         self.assertEqual(branch_exit_counts, {1, 2})
-        self.assertTrue(independent and merging)
+        self.assertTrue(independent and merging and crossing)
 
     def test_weighted_selection_and_assigned_goals(self):
         layout = generate_map(MODE_BRANCH, 42)
@@ -63,3 +66,16 @@ class RouteTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             validate_routes(layout.grid, layout.starts, layout.exits,
                             [invalid, layout.routes[1]], layout.policy)
+
+    def test_crossing_routes_do_not_switch_lanes(self):
+        layout = next(m for seed in range(100)
+                      if len((m := generate_map(MODE_MULTI, seed)).routes) == 2
+                      and len(set(m.routes[0].points) & set(m.routes[1].points)) == 1)
+        crossing = next(iter(set(layout.routes[0].points) & set(layout.routes[1].points)))
+        directions = []
+        for route in layout.routes:
+            i = route.points.index(crossing)
+            before, after = route.points[i-1], route.points[i+1]
+            directions.append((after[0]-before[0], after[1]-before[1]))
+        self.assertEqual(directions[0][0] * directions[1][0] +
+                         directions[0][1] * directions[1][1], 0)

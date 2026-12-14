@@ -11,7 +11,8 @@ from .config import (
     ALL_MODES, BUILD, COMBAT, DIFFICULTIES, GRID_H, GRID_W,
     LEADERBOARD_PATH, SAVE_PATH, SAVE_SCHEMA, VERSION,
 )
-from .models import Enemy, PoisonEffect, RunState, SpawnGroup, Tower
+from .models import Enemy, PoisonEffect, RunState, SpawnGroup, SpawnLane, SpawnTicket, Tower
+from .spawning import validate_schedule
 from .routing import MapRoute, validate_routes
 
 
@@ -87,6 +88,9 @@ def _decode_run(payload):
         for item in data["enemies"]
     ]
     data["spawn_groups"] = [SpawnGroup(**item) for item in data["spawn_groups"]]
+    data["spawn_lanes"] = [SpawnLane(item["entrance"], item["next_at"],
+                                     [SpawnTicket(**ticket) for ticket in item["pending"]])
+                           for item in data.get("spawn_lanes", [])]
     data["starts"] = [tuple(point) for point in data["starts"]]
     data["exits"] = [tuple(point) for point in data["exits"]]
     data["relics"] = dict(data["relics"])
@@ -103,6 +107,8 @@ def _decode_run(payload):
         or run.ui_mode not in ("none", "upgrade", "unlock", "recap", "relic")
     ):
         raise ValueError("Invalid run state")
+    if run.spawn_lanes:
+        validate_schedule(run.spawn_lanes, run.spawn_groups, len(run.starts))
     if run.route_plan:
         if type(run.map_seed) is not int:
             raise ValueError("Invalid map seed")
@@ -150,7 +156,7 @@ class PersistenceMixin:
             schema = data["schema"]
             if schema == 2:
                 payload = _migrate_schema_two(data["run"])
-            elif schema in (3, SAVE_SCHEMA):
+            elif schema in (3, 4, SAVE_SCHEMA):
                 payload = data["run"]
             else:
                 raise ValueError("Unsupported save schema")

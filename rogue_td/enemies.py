@@ -15,27 +15,24 @@ class EnemyMixin:
         return min(self.run.exits,
                    key=lambda goal: self.routes().remaining((e.gx, e.gy), goal))
 
-    def spawn_from_group(self):
+    def tick_spawns(self):
+        """Process every due entrance independently, retrying only blocked lanes."""
         r = self.run
-        if not r.spawn_groups:
-            return False
-        for _ in range(len(r.spawn_groups)):
-            g = r.spawn_groups[r.spawn_group_idx]
-            if g.count > 0:
-                # A blocked entrance must not stall other available entrances.
-                si = next((index % len(r.starts)
-                           for index in range(r.spawn_rot, r.spawn_rot + len(r.starts))
-                           if self.start_is_clear(index % len(r.starts), g.etype)), None)
-                if si is None:
-                    return True
-                self.spawn_enemy(si, g)
-                g.count -= 1
-                r.spawn_group_idx = (r.spawn_group_idx + 1) % len(r.spawn_groups)
-                r.spawn_rot = (si + 1) % len(r.starts)
-                return any((gr.count > 0 for gr in r.spawn_groups))
-            else:
-                r.spawn_group_idx = (r.spawn_group_idx + 1) % len(r.spawn_groups)
-        return False
+        if not r.spawn_lanes:
+            # Schema 2–4 active saves retain their remaining group budget.
+            self.prepare_spawn_lanes()
+        for lane in r.spawn_lanes:
+            if not lane.pending or lane.next_at > r.sim_time:
+                continue
+            ticket = lane.pending[0]
+            group = r.spawn_groups[ticket.group_index]
+            if not self.start_is_clear(lane.entrance, group.etype):
+                lane.next_at = r.sim_time + 0.15
+                continue
+            self.spawn_enemy(lane.entrance, group)
+            group.count -= 1
+            lane.pending.pop(0)
+            lane.next_at = r.sim_time + ticket.gap_after
 
     def spawn_enemy(self, si, g: SpawnGroup):
         r = self.run
@@ -72,14 +69,8 @@ class EnemyMixin:
     def tick_enemies(self, dt):
         r = self.run
         now = r.sim_time
-        if (
-            r.phase == COMBAT
-            and now >= r.next_spawn_t
-            and any((gr.count > 0 for gr in r.spawn_groups))
-        ):
-            still_left = self.spawn_from_group()
-            if still_left:
-                r.next_spawn_t = now + self.spawn_gap_for_wave(r.wave)
+        if r.phase == COMBAT and any(group.count > 0 for group in r.spawn_groups):
+            self.tick_spawns()
         for e in r.enemies[:]:
             # Status effects use simulation time, including the partial final tick.
             if e.dots:

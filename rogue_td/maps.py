@@ -93,6 +93,18 @@ def _merging_routes(rng):
             for y in starts], "assigned"
 
 
+def _crossing_routes(rng):
+    # A horizontal lane crosses a vertical lane at one shared tile.
+    # The explicit route sequence prevents an enemy from turning at the crossing.
+    y = rng.randint(7, 12)
+    x = rng.randint(12, 21)
+    side = rng.choice((2, GRID_W - 3))
+    return [
+        MapRoute(expand_waypoints([(1, y), (GRID_W - 2, y)])),
+        MapRoute(expand_waypoints([(side, 1), (x, 1), (x, GRID_H - 2)])),
+    ], "assigned"
+
+
 def generate_map(mode, seed):
     """Return a reproducible map with valid routes for every terminal."""
     if mode not in (MODE_SINGLE, MODE_BRANCH, MODE_MULTI):
@@ -103,11 +115,13 @@ def generate_map(mode, seed):
     elif mode == MODE_BRANCH:
         routes, policy = _branch_routes(rng, multi=False, rejoin=bool(rng.randrange(2)))
     else:
-        topology = rng.randrange(4)
+        topology = rng.randrange(5)
         if topology == 0:
             routes, policy = _independent_routes(rng)
         elif topology == 1:
             routes, policy = _merging_routes(rng)
+        elif topology == 4:
+            routes, policy = _crossing_routes(rng)
         else:
             routes, policy = _branch_routes(rng, multi=True, rejoin=topology == 2)
     # Flip the entire network together; paths and terminal assignments stay valid.

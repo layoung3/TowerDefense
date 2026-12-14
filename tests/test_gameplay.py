@@ -16,7 +16,7 @@ import pygame
 
 from rogue_td.config import ALL_MODES, BUILD, COMBAT, SAVE_PATH
 from rogue_td.game import RogueTD
-from rogue_td.models import Enemy, PoisonEffect, SpawnGroup, Tower
+from rogue_td.models import Enemy, PoisonEffect, SpawnGroup, SpawnLane, SpawnTicket, Tower
 
 
 class GameTests(unittest.TestCase):
@@ -267,7 +267,7 @@ class GameTests(unittest.TestCase):
         self.assertEqual(restored.run.coins, run.coins)
         self.assertEqual(restored.run.enemies[0].dots[0].tower_id, 0)
         self.assertTrue(restored.save_run())
-        self.assertEqual(json.loads(Path(SAVE_PATH).read_text())["schema"], 4)
+        self.assertEqual(json.loads(Path(SAVE_PATH).read_text())["schema"], 5)
 
     def test_poison_from_sold_tower_cannot_credit_replacement(self):
         run = self.new_run()
@@ -357,11 +357,28 @@ class GameTests(unittest.TestCase):
             restored.tick_enemies(1)
         self.assertFalse(restored.run.enemies)
 
-    def test_blocked_entrance_does_not_stall_other_spawns(self):
+    def test_independent_spawns_and_blocked_entrance(self):
         run = self.new_run("Multi Entrances", 123)
         self.game.spawn_enemy(0, SpawnGroup("grunt", 1, 100, 0))
-        run.spawn_groups = [SpawnGroup("grunt", 2, 100, 1)]
-        run.spawn_rot = 0
-        self.game.spawn_from_group()
-        self.assertEqual(run.spawn_groups[0].count, 1)
+        run.spawn_groups = [SpawnGroup("grunt", 3, 100, 1)]
+        run.spawn_lanes = [SpawnLane(i, 0, []) for i in range(len(run.starts))]
+        run.spawn_lanes[0].pending = [SpawnTicket(0, 3.0)]
+        run.spawn_lanes[1].pending = [SpawnTicket(0, 3.0), SpawnTicket(0, 3.0)]
+        self.game.tick_spawns()
+        self.assertEqual(run.spawn_groups[0].count, 2)
         self.assertEqual((run.enemies[-1].gx, run.enemies[-1].gy), run.starts[1])
+        self.assertEqual(len(run.spawn_lanes[0].pending), 1)
+        run.enemies.clear()
+        run.sim_time = 3.0
+        self.game.tick_spawns()
+        self.assertEqual(run.spawn_groups[0].count, 0)
+        self.assertEqual(len(run.enemies), 2)
+        self.assertEqual({(e.gx, e.gy) for e in run.enemies}, set(run.starts[:2]))
+
+    def test_arrow_toggle_persists(self):
+        run = self.new_run("Branching Path")
+        self.assertTrue(run.show_arrows)
+        self.game.handle_game_event(pygame.event.Event(pygame.KEYDOWN, key=pygame.K_a))
+        self.assertFalse(run.show_arrows)
+        self.assertTrue(self.game.save_run())
+        self.assertFalse(RogueTD().run.show_arrows)
