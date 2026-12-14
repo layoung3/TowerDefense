@@ -1,0 +1,17 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+.coverage
+# Packaging output (historical tracked files are preserved for CP00/01)
+/build/
+/dist/
+*.spec
+# Local game data
+td_save.json
+td_leaderboards.json
+# Editors
+.vscode/
+.idea/
