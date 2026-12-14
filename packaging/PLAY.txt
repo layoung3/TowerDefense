@@ -13,16 +13,18 @@ CONTROLS
 Menu: Up/Down, Enter, Left/Right for map type, D for difficulty.
 1-7: select tower   Left click: build/select   Right click: sell
 Space: start wave   U: upgrade   R: unlock
-T: targeting   Y: priority   F: 1x/2x speed
+T: targeting menu   Y: priority menu   F: 1x/2x speed
+U/T/Y menus: click an option, press its number, or use arrows + Enter.
 S: save   Esc: menu   M: reroll before building or starting combat
 A: toggle route arrows   I: wave information
-Build and sell during combat; upgrade, unlock and information menus pause it.
+Build and sell during combat; upgrade, unlock, targeting, priority and
+information menus pause it. Skeletons revive once at their death location.
 D: change difficulty on the leaderboard screen.
 
 MAPS: Single Path, Multi Entrances and Branching Path. Follow the arrows
 and the entrance-to-goal legend. The seed identifies the generated map.
-Use a separate extracted folder from v1.7.0 if you want to retain old
-saves: v1.8-dev saves are not backward-compatible.
+Use a separate extracted folder from earlier builds. This preview writes
+schema-6 saves; earlier builds cannot load them.
 
 Saved runs and local leaderboard records are written beside the executable.
 The original v1.5.9 game and its saves are not modified.

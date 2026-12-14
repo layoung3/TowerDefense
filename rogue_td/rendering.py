@@ -438,15 +438,9 @@ class RenderingMixin:
                 (x, y),
             )
             y += 18
-            self.screen.blit(
-                self.font_small.render(
-                    f"Targeting: {sel.target_mode}  |  Priority: {sel.prio}",
-                    True,
-                    COL_TEXT,
-                ),
-                (x, y),
-            )
-            y += 18
+            for line in (f"Targeting: {sel.target_mode}", f"Priority: {sel.prio}"):
+                self.screen.blit(self.font_small.render(line, True, COL_TEXT), (x, y))
+                y += 18
             self.screen.blit(
                 self.font_small.render(
                     f"Damage: {dmg:.1f}  ROF: {rof:.2f}/s", True, COL_TEXT
