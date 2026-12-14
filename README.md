@@ -6,9 +6,9 @@ A Python/Pygame tower defense and roguelike game. The original v1.5.9 includes r
 
 Visit [GitHub Releases](https://github.com/layoung3/TowerDefense/releases) and choose the latest stable release (or a labeled development prerelease for testing). Download its Windows x64 ZIP, extract it to a writable folder and double-click `RogueTD.exe`. No Python or installation wizard is required. The executable is unsigned; saves and scores stay in the extracted folder. Do not use the historical executable under `build/RogueTD/` for the updated game.
 
-Each qualified package has a release tag, exact source commit in the build information, and SHA-256 checksum. The v1.7.0 milestone adds explicit branching, merging and independent routes. The development preview additionally supports crossing paths, toggleable route arrows, independent randomized entrance scheduling, new enemies and bosses, wave modifiers, and construction during combat. See [Windows packaging](docs/PACKAGING.md).
+Each qualified package has a release tag, exact source commit in the build information, and SHA-256 checksum. The v1.9.0 playable milestone includes explicit branching, merging, crossing and independent routes; toggleable route arrows; independent randomized entrance scheduling; new enemies and bosses; wave modifiers; combat-time construction; permanent tower unlocks; and selectable loadouts. Boss tokens and relic choices follow successful boss-wave completion. See [Windows packaging](docs/PACKAGING.md).
 
-## Run the modular development version from source
+## Run from source
 
 Python 3.12 recommended; Windows, macOS or Linux with a graphical desktop.
 
@@ -20,7 +20,7 @@ python -m pip install -r requirements.txt
 python -m rogue_td
 ```
 
-Menu: arrow keys, Enter, D for difficulty. Game: 1–7 select towers, left click to build/select, right click to sell, Space starts a wave, U upgrades, T/Y open targeting/priority menus, F speed, S save, Esc cancels placement first or returns to the menu. Scroll the right panel with the mouse wheel or PgUp/PgDn. A toggles directional arrows, I opens wave information, and M rerolls before the first wave or tower placement. Towers can be placed and sold while enemies are active; upgrade, targeting and wave-info dialogs pause combat. New runs use a pre-run loadout; permanent unlocks are purchased in the Tower Collection. Launch with `python -m rogue_td --debug` for unranked testing, including the 0 shortcut to wave 50. In leaderboards, D switches difficulty.
+Menu: arrow keys, Enter, D for difficulty. Game: 1–4 select loadout slots (1–7 in legacy runs), left click to build/select, right click to sell, Space starts a wave, U upgrades, T/Y open targeting/priority menus, F speed, S save, Esc cancels placement first or returns to the menu. Scroll the right panel with the mouse wheel or PgUp/PgDn. A toggles directional arrows, I opens wave information, and M rerolls before the first wave or tower placement. Towers can be placed and sold while enemies are active; upgrade, targeting and wave-info dialogs pause combat. New runs use a pre-run loadout; permanent unlocks are purchased in the Tower Collection. Launch with `python -m rogue_td --debug` for unranked testing, including the 0 shortcut to wave 50. In leaderboards, D switches difficulty.
 
 ## Map layouts
 

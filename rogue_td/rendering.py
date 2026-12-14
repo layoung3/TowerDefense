@@ -588,7 +588,7 @@ class RenderingMixin:
         self.screen.fill(COL_BG)
         title = "Choose Your Loadout" if self.loadout_start_new else "Tower Collection"
         self.screen.blit(self.font_big.render(title, True, COL_TEXT), (140, 26))
-        status = f"Boss tokens: {self.profile.currency}   |   Equipped: {len(self.loadout_draft)}/{LOADOUT_LIMIT} free slots"
+        status = f"Boss tokens: {self.profile.currency}   |   Equipped: {len(self.loadout_draft)}/{LOADOUT_LIMIT} | All slots unlocked"
         self.screen.blit(self.font.render(status, True, (245, 210, 130)), (140, 67))
         self.screen.blit(self.font_small.render("Click tower / press 1–7 to toggle. Click unlock / Shift+number to buy.", True, COL_TEXT), (140, 100))
         for i, (key, rect, buy) in enumerate(self.loadout_rows(), 1):

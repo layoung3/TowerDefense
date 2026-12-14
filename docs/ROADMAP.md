@@ -66,3 +66,5 @@ Scrollable right sidebar, no placement hover preview while inactive, Escape canc
 ### CP05D release decision
 
 Owner approved CP04/CP05 integration after moving token rewards to successful boss-wave completion and offering a relic on every defeated boss wave. Four equipment slots are available from the start; more may be introduced as the tower roster grows, potentially as permanent unlocks. Do not implement extra slots or CP06 yet.
+
+The owner-approved consolidated CP04–CP05 milestone is being promoted as v1.9.0. CP06 remains the next checkpoint, to be started only after the owner resumes development.
