@@ -74,6 +74,26 @@ def smoke_test(receipt):
             profile_check = RogueTD()
             if profile_check.profile.loadout != ["arrow", "frost"] or "frost" not in profile_check.profile.unlocked:
                 raise RuntimeError("Packaged profile restore failed")
+            # Exercise the packaged catalog and real placement/pricing of new towers.
+            profile_check.profile.currency = 8
+            for key in ("mint", "beacon", "ballista"):
+                if not profile_check.purchase_tower(key):
+                    raise RuntimeError("Packaged tower unlock failed")
+            profile_check.new_run("Single Path", ["arrow", "mint", "beacon", "ballista"])
+            profile_check.run.coins = 1000
+            pads = [(x, y) for y, row in enumerate(profile_check.run.grid)
+                    for x, tile in enumerate(row) if tile == 2]
+            for key, (gx, gy) in zip(profile_check.run.loadout, pads):
+                profile_check.selected_tkey = key
+                profile_check.place_tower(gx, gy)
+            if len(profile_check.run.towers) != 4 or profile_check.purchase_cost("mint") != 102:
+                raise RuntimeError("Packaged new tower placement or price failed")
+            profile_check.draw_game()
+            if not profile_check.save_run():
+                raise RuntimeError("Packaged new tower save failed")
+            saved = RogueTD()
+            if len(saved.run.towers) != 4 or saved.purchase_cost("mint") != 102:
+                raise RuntimeError("Packaged new tower restoration failed")
             restored.continue_run()
             pygame.event.clear()
             pygame.event.post(pygame.event.Event(pygame.QUIT))
@@ -84,6 +104,7 @@ def smoke_test(receipt):
                 "wave_completed": 1,
                 "save_restored": True,
                 "profile_restored": True,
+                "new_towers_restored": True,
                 "clean_exit": not restored.running,
             }
         finally:

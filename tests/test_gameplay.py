@@ -310,6 +310,7 @@ class GameTests(unittest.TestCase):
             with self.subTest(mode=mode, difficulty=difficulty):
                 self.game.diff_sel = difficulty
                 run = self.new_run(mode, seed)
+                boss_wins = []
                 path = [(x, y) for y, row in enumerate(run.grid)
                         for x, tile in enumerate(row) if tile == 1]
                 pads = [(x, y) for y, row in enumerate(run.grid)
@@ -360,21 +361,33 @@ class GameTests(unittest.TestCase):
                         for tower in sorted(run.towers, key=lambda t: self.game.calc_stats(t)[0] * self.game.calc_stats(t)[1], reverse=True)[:3]:
                             tower.prio = "Boss"
                     self.game.start_wave()
+                    boss_defeated = False
                     for _ in range(5000):
                         self.game.update_game(0.1)
+                        boss_defeated |= run.boss_defeated
                         if run.wave > wave or self.game.state != "game":
                             break
                     self.assertEqual(run.wave, wave + 1, (mode, wave, run.lives))
                     self.assertGreater(run.lives, 0)
                     self.assertEqual(run.ui_mode, "recap")
+                    earned = wave % 5 == 0 and boss_defeated
+                    self.assertEqual(run.ui_data["pending_relic"], earned)
+                    if earned:
+                        boss_wins.append(wave)
                     self.game.draw_game()
                     self.game.handle_game_event(
                         pygame.event.Event(pygame.KEYDOWN, key=pygame.K_RETURN))
-                    if wave % 5 == 0:
+                    if earned:
                         self.assertEqual(run.ui_mode, "relic")
                         self.game.apply_relic_choice(0)
-                self.assertEqual(self.game.profile.boss_claims[run.run_id], [5, 10, 15])
-                print(f"Smoke playthrough: {mode} / {run.difficulty}; 15 waves cleared; {run.lives} lives remaining")
+                    else:
+                        self.assertEqual(run.ui_mode, "none")
+                self.assertEqual(self.game.profile.boss_claims.get(run.run_id, []), boss_wins)
+                if difficulty < 2:
+                    self.assertEqual(boss_wins, [5, 10, 15])
+                else:
+                    self.assertTrue(boss_wins, "Hard starter strategy must defeat at least one boss")
+                print(f"Smoke playthrough: {mode} / {run.difficulty}; 15 waves cleared; {run.lives} lives remaining; bosses defeated {boss_wins}")
 
     def test_explicit_routes_follow_both_branches_and_resume(self):
         run = self.new_run("Branching Path", 42)
