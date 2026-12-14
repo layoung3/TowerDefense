@@ -26,7 +26,7 @@ D: change difficulty on the leaderboard screen.
 MAPS: Single Path, Multi Entrances and Branching Path. Follow the arrows
 and the entrance-to-goal legend. The seed identifies the generated map.
 Use a separate extracted folder from earlier builds. This release writes
-schema-8 saves; earlier builds cannot load them.
+schema-9 saves; earlier builds cannot load them.
 
 Saved runs and local leaderboard records are written beside the executable.
 The original v1.5.9 game and its saves are not modified.
@@ -44,3 +44,10 @@ wave 5, 2 at wave 10, etc.). Every such wave offers a relic choice. Spend
 tokens in Tower Collection / Loadout.
 Keep rogue_td_profile.json when moving to a newer extracted folder.
 Older saved runs keep the legacy tower rules and do not award boss tokens.
+
+CP06 TOWER PREVIEW
+Mint: bonus gold from nearby final kills and completed waves. Beacon:
+buffs offensive towers within range (strongest aura only). Ballista:
+armor penetration. Buy new towers from the collection using boss tokens.
+Every purchase of the same tower increases its next price by 20% of base
+cost; selling does not reset the price. Support towers have unique U upgrades.

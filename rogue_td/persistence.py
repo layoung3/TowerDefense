@@ -103,6 +103,10 @@ def _decode_run(payload):
     for tower in run.towers:
         run.tower_purchases[tower.tkey] = max(run.tower_purchases.get(tower.tkey, 0), tower.label_idx,
                                              sum(t.tkey == tower.tkey for t in run.towers))
+        if (type(tower.purchase_price) is not int or tower.purchase_price < 0
+                or type(tower.income_upgrade) is not int or not 0 <= tower.income_upgrade <= 3
+                or type(tower.aura_upgrade) is not int or not 0 <= tower.aura_upgrade <= 3):
+            raise ValueError("Invalid tower economy or support upgrades")
     if (
         run.mode not in ALL_MODES or run.difficulty not in DIFFICULTIES
         or run.phase not in (BUILD, COMBAT) or run.lives <= 0

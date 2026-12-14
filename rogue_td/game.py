@@ -16,7 +16,6 @@ from .config import (
     DIFFICULTIES,
 )
 from .models import (
-    TowerSpec,
     FloatingText,
     Projectile,
     RunState,

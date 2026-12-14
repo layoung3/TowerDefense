@@ -315,6 +315,22 @@ class GameTests(unittest.TestCase):
                 pads = [(x, y) for y, row in enumerate(run.grid)
                         for x, tile in enumerate(row) if tile == 2]
                 for wave in range(1, 16):
+                    # Deliberately invest in existing towers before expanding.
+                    # The early-balance comparison exposed that copy-only play is
+                    # no longer a reliable way to defeat every boss.
+                    if wave >= 3:
+                        for choice in (0, 1):
+                            eligible = [t for t in run.towers
+                                        if run.coins >= self.game.upgrade_cost(t)]
+                            if not eligible:
+                                break
+                            tower = max(eligible, key=lambda t: (
+                                sum((x-t.gx)**2 + (y-t.gy)**2 <= self.game.calc_stats(t)[2]**2
+                                    for x, y in path) * self.game.calc_stats(t)[0]
+                                * self.game.calc_stats(t)[1] / self.game.upgrade_cost(t)))
+                            self.game.place_tower(tower.gx, tower.gy)
+                            self.game.open_upgrades()
+                            self.game.apply_upgrade_choice(choice)
                     # Spend only earned coins. Prefer coverage of less defended tiles.
                     while True:
                         affordable = [k for k in ("arrow", "cannon") if run.coins >= self.game.purchase_cost(k)]
@@ -337,6 +353,12 @@ class GameTests(unittest.TestCase):
                         x, y = max(available, key=coverage)
                         self.game.selected_tkey = kind
                         self.game.place_tower(x, y)
+                    # Reserve the strongest single-target towers for the boss.
+                    for tower in run.towers:
+                        tower.prio = "None"
+                    if wave % 5 == 0:
+                        for tower in sorted(run.towers, key=lambda t: self.game.calc_stats(t)[0] * self.game.calc_stats(t)[1], reverse=True)[:3]:
+                            tower.prio = "Boss"
                     self.game.start_wave()
                     for _ in range(5000):
                         self.game.update_game(0.1)

@@ -68,3 +68,7 @@ Scrollable right sidebar, no placement hover preview while inactive, Escape canc
 Owner approved CP04/CP05 integration after moving token rewards to successful boss-wave completion and offering a relic on every defeated boss wave. Four equipment slots are available from the start; more may be introduced as the tower roster grows, potentially as permanent unlocks. Do not implement extra slots or CP06 yet.
 
 The owner-approved consolidated CP04–CP05 milestone is being promoted as v1.9.0. CP06 remains the next checkpoint, to be started only after the owner resumes development.
+
+### CP06A–B — tower roles and early balance
+
+Owner requested economy/support towers, repeated-copy price increases, and stronger early enemy pressure. Add Mint, Beacon and Ballista; centralize tower definitions, support synergies and experience; tune enemy scaling and income. Keep four free slots, defer specialization branches, extra slots and later campaign/relic work. See [CP06](CP06.md). Main remains v1.9.0 until owner acceptance.
