@@ -1,64 +1,162 @@
-"""Legacy run saves and local leaderboards."""
+"""Versioned run saves and local leaderboards."""
 
 import json
 import os
+import tempfile
 import time
-from dataclasses import (
-    asdict,
-)
+from dataclasses import fields, is_dataclass
+from pathlib import Path
+
 from .config import (
-    VERSION,
-    SAVE_PATH,
-    LEADERBOARD_PATH,
+    ALL_MODES, BUILD, COMBAT, DIFFICULTIES, GRID_H, GRID_W,
+    LEADERBOARD_PATH, SAVE_PATH, SAVE_SCHEMA, VERSION,
 )
-from .models import (
-    RunState,
-)
+from .models import Enemy, RunState, SpawnGroup, Tower
+
+
+def _json_value(value):
+    """Convert models and nested collections without defaultdict/asdict pitfalls."""
+    if is_dataclass(value):
+        return {field.name: _json_value(getattr(value, field.name))
+                for field in fields(value)}
+    if isinstance(value, dict):
+        return {key: _json_value(item) for key, item in value.items()}
+    if isinstance(value, (list, tuple)):
+        return [_json_value(item) for item in value]
+    return value
+
+
+def _write_json(path, data):
+    """Replace the previous file only after a complete new file is written."""
+    path = Path(path)
+    temporary = None
+    try:
+        with tempfile.NamedTemporaryFile(
+            mode="w", encoding="utf-8", dir=path.parent,
+            prefix=path.name + ".", suffix=".tmp", delete=False,
+        ) as handle:
+            temporary = Path(handle.name)
+            json.dump(data, handle, allow_nan=False)
+            handle.flush()
+            os.fsync(handle.fileno())
+        os.replace(temporary, path)
+    finally:
+        if temporary is not None:
+            temporary.unlink(missing_ok=True)
+
+
+def _read_json(path):
+    with open(path, encoding="utf-8") as handle:
+        return json.load(handle)
+
+
+def _encode_run(run):
+    payload = _json_value(run)
+    if run.ui_mode == "upgrade":
+        # The upgrade dialog must reference the actual tower after loading,
+        # not a second deserialized copy of that tower.
+        tower = run.ui_data["tower"]
+        payload["ui_data"].pop("tower")
+        payload["ui_data"]["tower_position"] = [tower.gx, tower.gy]
+    return payload
+
+
+def _decode_run(payload):
+    data = dict(payload)
+    data["towers"] = [Tower(**item) for item in data["towers"]]
+    data["enemies"] = [
+        Enemy(**{**item, "path_goal": tuple(item["path_goal"]),
+                 "dots": [tuple(dot) for dot in item["dots"]]})
+        for item in data["enemies"]
+    ]
+    data["spawn_groups"] = [SpawnGroup(**item) for item in data["spawn_groups"]]
+    data["starts"] = [tuple(point) for point in data["starts"]]
+    data["exits"] = [tuple(point) for point in data["exits"]]
+    data["relics"] = dict(data["relics"])
+    run = RunState(**data)
+    if (
+        run.mode not in ALL_MODES or run.difficulty not in DIFFICULTIES
+        or run.phase not in (BUILD, COMBAT) or run.lives <= 0
+        or not isinstance(run.wave, int) or run.wave < 1
+        or not isinstance(run.sim_time, (int, float)) or run.sim_time < 0
+        or len(run.grid) != GRID_H or any(len(row) != GRID_W for row in run.grid)
+        or not run.starts or not run.exits
+        or run.ui_mode not in ("none", "upgrade", "unlock", "recap", "relic")
+    ):
+        raise ValueError("Invalid run state")
+    if run.ui_mode == "upgrade":
+        position = tuple(run.ui_data.pop("tower_position"))
+        tower = next((t for t in run.towers if (t.gx, t.gy) == position), None)
+        if tower is None:
+            raise ValueError("Upgrade dialog references a missing tower")
+        run.ui_data["tower"] = tower
+    return run
 
 
 class PersistenceMixin:
-    """Legacy run saves and local leaderboards."""
+    """Read and write the modular game's save and leaderboard files."""
 
     def save_run(self):
-        if not self.run:
-            return
-        json.dump({"version": VERSION, "run": asdict(self.run)}, open(SAVE_PATH, "w"))
+        if self.run is None or self.run.lives <= 0:
+            return False
+        try:
+            _write_json(SAVE_PATH, {
+                "schema": SAVE_SCHEMA,
+                "version": VERSION,
+                "selected_tkey": self.selected_tkey,
+                "run": _encode_run(self.run),
+            })
+            return True
+        except (OSError, ValueError, TypeError, KeyError, AttributeError):
+            self.log("Save failed; previous save retained.")
+            return False
 
     def load_save_if_exists(self):
-        if os.path.exists(SAVE_PATH):
-            try:
-                data = json.load(open(SAVE_PATH, "r"))
-                if data.get("version") != VERSION:
-                    self.run = None
-                else:
-                    self.run = RunState(**data["run"])
-            except Exception:
-                self.run = None
+        try:
+            data = _read_json(SAVE_PATH)
+            if data["schema"] != SAVE_SCHEMA:
+                raise ValueError("Unsupported save schema")
+            run = _decode_run(data["run"])
+            selected = data.get("selected_tkey")
+            if selected is not None and selected not in self.specs:
+                raise ValueError("Unknown selected tower")
+            if any(t.tkey not in self.specs for t in run.towers):
+                raise ValueError("Unknown saved tower")
+        except FileNotFoundError:
+            return False
+        except (OSError, ValueError, TypeError, KeyError, AttributeError):
+            self.log("Save could not be loaded; file retained.")
+            return False
+        self.run = run
+        self.selected_tkey = selected
+        self.ftexts.clear()
+        self.projectiles.clear()
+        return True
 
     def clear_save(self):
-        if os.path.exists(SAVE_PATH):
-            try:
-                os.remove(SAVE_PATH)
-            except:
-                pass
+        try:
+            Path(SAVE_PATH).unlink(missing_ok=True)
+        except OSError:
+            self.log("Could not remove the previous save.")
+
+    def _read_board(self):
+        try:
+            board = _read_json(LEADERBOARD_PATH)
+            if not isinstance(board, dict):
+                return {}
+            return board
+        except (OSError, ValueError, TypeError):
+            return {}
 
     def add_leader(self, mode, name, score):
-        board = {}
-        if os.path.exists(LEADERBOARD_PATH):
-            try:
-                board = json.load(open(LEADERBOARD_PATH, "r"))
-            except:
-                board = {}
-        board.setdefault(mode, []).append(
-            {"name": name, "score": score, "ts": int(time.time())}
-        )
-        board[mode] = sorted(board[mode], key=lambda e: e["score"], reverse=True)[:20]
-        json.dump(board, open(LEADERBOARD_PATH, "w"))
+        board = self._read_board()
+        entries = board.setdefault(mode, [])
+        entries.append({"name": name, "score": score, "ts": int(time.time())})
+        board[mode] = sorted(entries, key=lambda e: e["score"], reverse=True)[:20]
+        try:
+            _write_json(LEADERBOARD_PATH, board)
+        except OSError:
+            self.log("Leaderboard could not be saved.")
 
     def get_board(self, mode):
-        if os.path.exists(LEADERBOARD_PATH):
-            try:
-                return json.load(open(LEADERBOARD_PATH, "r")).get(mode, [])
-            except:
-                return []
-        return []
+        return self._read_board().get(mode, [])

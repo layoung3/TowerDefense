@@ -1,7 +1,6 @@
 """Target selection, damage and tower combat."""
 
 import random
-import time
 from .models import (
     Tower,
     Enemy,
@@ -94,7 +93,7 @@ class CombatMixin:
         if spec.key == "frost":
             slow_amt = min(0.9, slow_amt + self.run.relics.get("frost_slow", 0.0))
         if slow_amt > 0 and (not splash) and (not target.boss):
-            target.slow_until = time.time() + 1.1
+            target.slow_until = self.run.sim_time + 1.1
         if target.hp <= 0:
             try:
                 self.run.enemies.remove(target)
@@ -104,7 +103,7 @@ class CombatMixin:
 
     def tick_towers(self, dt):
         r = self.run
-        now = time.time()
+        now = r.sim_time
         for t in r.towers:
             target, dmg, rof, spec = self.tower_targets(t)
             if not target:
@@ -114,6 +113,7 @@ class CombatMixin:
                 t.last_shot = now
                 self._register_shot(t)
                 key = t.tkey
+                # Tower: Cannon — splash damage
                 if key == "cannon" and spec.splash > 0:
                     hits = 0
                     for e in r.enemies[:]:
@@ -128,6 +128,7 @@ class CombatMixin:
                             hits += 1
                     if hits > 1:
                         self._register_hit(t, hits - 1)
+                # Tower: Poison — damage over time
                 elif key == "poison":
                     self.deal_damage(
                         t,
@@ -141,6 +142,7 @@ class CombatMixin:
                         + self.run.relics.get("poison_potency", 0.0)
                     )
                     target.dots.append((dot, now + 2.5))
+                # Tower: Chain — bouncing attacks
                 elif key == "chain":
                     extra = int(self.run.relics.get("chain_bounce", 0.0))
                     remaining = t.chain_bounces + 2 + extra
@@ -168,6 +170,7 @@ class CombatMixin:
                         victim = nxt
                     if local_hits > 1:
                         self._register_hit(t, local_hits - 1)
+                # Tower: Sniper — critical strikes
                 elif key == "sniper":
                     crit = random.random() < 0.12 + t.crit_chance + self.run.relics.get(
                         "sniper_crit", 0.0

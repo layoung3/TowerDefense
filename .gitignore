@@ -11,6 +11,9 @@ venv/
 *.spec
 # Local game data
 td_save.json
+rogue_td_save.json
+rogue_td_save.json.*.tmp
+td_leaderboards.json.*.tmp
 td_leaderboards.json
 # Editors
 .vscode/

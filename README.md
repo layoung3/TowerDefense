@@ -22,6 +22,6 @@ Menu: arrow keys, Enter, D for difficulty. Game: 1–7 select towers, left click
 python -m unittest discover -s tests -v
 ```
 
-The tests include source-structure parity and Pygame headless runtime comparisons. Runtime tests are skipped if Pygame is absent; skipped tests do not qualify the game for a playable release. To run the untouched original, use `python rogue_td_update_v1_5_9.py`. Both entry points use the same legacy save filenames in the current working directory; use separate working directories when comparing real runs.
+The tests exercise representative game behavior and save/load integrity using headless Pygame. Install the dependencies before testing. To run the untouched original, use `python rogue_td_update_v1_5_9.py`. The modular game now uses `rogue_td_save.json` with a versioned save format; the original `td_save.json` remains untouched and can still be opened by the original program. The legacy leaderboard file is shared until its CP02 integrity update.
 
 Development: [contributing](CONTRIBUTING.md) · [architecture](docs/ARCHITECTURE.md) · [roadmap](docs/ROADMAP.md) · [baseline](docs/BASELINE.md). MIT license applies to the original repository.

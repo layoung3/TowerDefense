@@ -2,7 +2,6 @@
 
 import math
 import random
-import time
 from collections import (
     defaultdict,
 )
@@ -53,16 +52,22 @@ class WaveMixin:
         used = grunt + runner + tank + shield + swarm
         if used < count:
             grunt += count - used
+        # Enemy: Grunt
         if grunt > 0:
             groups.append(SpawnGroup("grunt", grunt, hp, spd, armor=0.0))
+        # Enemy: Runner
         if runner > 0:
             groups.append(SpawnGroup("runner", runner, hp * 0.6, spd * 1.55, armor=0.0))
+        # Enemy: Tank
         if tank > 0:
             groups.append(SpawnGroup("tank", tank, hp * 1.9, spd * 0.68, armor=0.0))
+        # Enemy: Shield
         if shield > 0:
             groups.append(SpawnGroup("shield", shield, hp * 1.2, spd * 0.92, armor=3.0))
+        # Enemy: Swarm
         if swarm > 0:
             groups.append(SpawnGroup("swarm", swarm, hp * 0.5, spd * 1.25, armor=0.0))
+        # Enemy: Boss
         if wave % 5 == 0:
             groups.append(
                 SpawnGroup("boss", 1, hp * 3.0, spd * 1.05, armor=3.0, boss=True)
@@ -130,7 +135,10 @@ class WaveMixin:
         ]
         r.spawn_group_idx = 0
         r.spawn_rot = 0
-        r.next_spawn_t = time.time() + self.spawn_gap_for_wave(r.wave)
+        # A new wave starts with all towers ready to fire.
+        for tower in r.towers:
+            tower.last_shot = -1e9
+        r.next_spawn_t = r.sim_time + self.spawn_gap_for_wave(r.wave)
         self.log(f"Wave {r.wave} begins!")
 
     def finish_wave(self):

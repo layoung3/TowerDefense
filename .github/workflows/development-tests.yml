@@ -25,5 +25,5 @@ jobs:
         run: |
           python -c "import pygame; print(pygame.version.ver)"
           python -m compileall -q rogue_td tests rogue_td_update_v1_5_9.py
-      - name: Run baseline parity tests
+      - name: Run gameplay tests
         run: python -m unittest discover -s tests -v

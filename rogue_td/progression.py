@@ -171,7 +171,7 @@ class ProgressionMixin:
         if key == "life":
             r.lives += int(val)
         else:
-            r.relics[key] += val
+            r.relics[key] = r.relics.get(key, 0.0) + val
         self.log(f"Relic taken: {name} — {desc}")
         r.ui_mode = "none"
         r.ui_data.clear()

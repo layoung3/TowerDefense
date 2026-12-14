@@ -1,6 +1,5 @@
 """Game initialization, state transitions and main loop."""
 
-import time
 import pygame
 from typing import (
     List,
@@ -65,6 +64,7 @@ class RogueTD(
         self._last_log = ""
         self.ftexts: List[FloatingText] = []
         self.projectiles: List[Projectile] = []
+        # Tower catalog: cost, damage, attacks per second, range, and special traits.
         self.specs = {
             "arrow": TowerSpec("arrow", "Arrow", 50, 9, 1.3, 4, (100, 190, 255)),
             "cannon": TowerSpec(
@@ -104,6 +104,9 @@ class RogueTD(
             starts=starts,
             exits=exits,
         )
+        self.selected_tkey = None
+        self.ftexts.clear()
+        self.projectiles.clear()
         self.state = "game"
         self.clear_save()
         self.log(f"{diff} run started")
@@ -117,23 +120,35 @@ class RogueTD(
             return
         self.state = "name_entry"
         self.run.name_entry = ""
+        self.clear_save()
 
     def log(self, msg):
         self._last_log = msg
 
     def update_game(self, dt):
         r = self.run
-        mult = 2.0 if r.fast else 1.0
-        if r.phase == COMBAT and r.ui_mode == "none":
-            self.tick_towers(dt * mult)
-            self.tick_enemies(dt * mult)
+        if r is None or self.state != "game":
+            return
+
+        # Repeat the same simulation step at 2x rather than doubling movement
+        # alone. Cooldowns, spawns, status effects and movement share this clock.
+        steps = 2 if r.fast else 1
+        for _ in range(steps):
+            if self.state != "game" or r.phase != COMBAT or r.ui_mode != "none":
+                break
+            r.sim_time += dt
+            self.tick_towers(dt)
+            self.tick_enemies(dt)
+
+        # Cosmetic effects can finish during the build phase.
+        visual_dt = dt * steps
         for ft in self.ftexts[:]:
-            ft.ttl -= dt
-            ft.y += ft.vy * dt
+            ft.ttl -= visual_dt
+            ft.y += ft.vy * visual_dt
             if ft.ttl <= 0:
                 self.ftexts.remove(ft)
         for p in self.projectiles[:]:
-            p.ttl -= dt
+            p.ttl -= visual_dt
             if p.ttl <= 0:
                 self.projectiles.remove(p)
 

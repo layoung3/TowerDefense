@@ -1,6 +1,5 @@
 """Enemy spawning, movement and status effects."""
 
-import time
 from .config import (
     GRID_W,
     GRID_H,
@@ -69,7 +68,7 @@ class EnemyMixin:
 
     def tick_enemies(self, dt):
         r = self.run
-        now = time.time()
+        now = r.sim_time
         if (
             r.phase == COMBAT
             and now >= r.next_spawn_t

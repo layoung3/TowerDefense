@@ -122,8 +122,8 @@ class InputMixin:
                 r.fast = not r.fast
                 self.log(f"Speed {('2x' if r.fast else '1x')}")
             elif ev.key == pygame.K_s:
-                self.save_run()
-                self.log("Saved.")
+                if self.save_run():
+                    self.log("Saved.")
             elif ev.key == pygame.K_m and r.phase == BUILD:
                 grid, starts, exits = self.new_map(r.mode)
                 r.grid = grid

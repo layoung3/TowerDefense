@@ -1,8 +1,5 @@
 """Run state and gameplay data models."""
 
-from collections import (
-    defaultdict,
-)
 from dataclasses import (
     dataclass,
     field,
@@ -41,7 +38,7 @@ class Tower:
     dmg_mod: float = 0.0
     rof_mod: float = 0.0
     rng_mod: int = 0
-    last_shot: float = 0.0
+    last_shot: float = -1e9
     selected: bool = False
     dmg_done: float = 0.0
     shots: int = 0
@@ -146,4 +143,6 @@ class RunState:
     ui_mode: str = "none"
     ui_data: dict = field(default_factory=dict)
     wave_clear_at: float = 0.0
-    relics: Dict[str, float] = field(default_factory=lambda: defaultdict(float))
+    relics: Dict[str, float] = field(default_factory=dict)
+    # Combat time advances only while a wave is running.
+    sim_time: float = 0.0
