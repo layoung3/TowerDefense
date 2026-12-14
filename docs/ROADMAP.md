@@ -45,3 +45,14 @@ CP02C adds qualified portable Windows development builds to GitHub Releases befo
 - CP02C approved for main integration as the first playable milestone; do not imply that the pathing or during-wave construction changes are already included.
 
 CP03A introduces explicit seeded route networks and a Branching Path layout; see [CP03](CP03.md). Further topology and visual refinement will follow playtest feedback.
+
+### Owner playtest feedback — CP03B / v1.7.0
+
+CP03B is accepted for main integration. The directional arrows are useful; keep them enabled by default and make their visibility toggleable without changing routing.
+
+**Next larger development cycle (keep changes on the development branch):**
+
+- CP03 follow-up: add crossing-path layouts as a possible topology. A crossing is a shared tile with explicit route continuity; enemies must stay on their assigned route rather than switch lanes unintentionally. Validate crossing movement, targeting, route rendering, and active-wave save/load.
+- CP04 wave scheduling: replace the global spawn timer with independent per-entrance schedules. Randomize entrance selection/distribution, allow two or more entrances to spawn simultaneously or close together, and prevent blocked entrances from stalling others. Preserve the total wave enemy count and composition; define pacing intentionally so adding entrances does not accidentally multiply the wave budget. Persist each entrance's pending work and timer; test determinism, save/resume, 1x/2x timing, single-entrance compatibility, and simultaneous spawns.
+- Continue the previously requested ability to place, upgrade, and unlock towers during a wave, and then the planned CP04 enemy and boss improvements. Confirm the next release scope after the larger cycle has been tested.
+- Avoid additional main releases or routine downloadable previews until the next consolidated playable milestone is ready for owner review.

@@ -1,6 +1,6 @@
 """Original gameplay constants and presentation defaults."""
 
-VERSION = "Rogue TD v1.7-dev"
+VERSION = "Rogue TD v1.7.0"
 SCREEN_W, SCREEN_H = (1280, 720)
 FPS = 60
 GRID_W, GRID_H = (34, 20)

@@ -6,7 +6,7 @@ A Python/Pygame tower defense and roguelike game. The original v1.5.9 includes r
 
 Visit [GitHub Releases](https://github.com/layoung3/TowerDefense/releases) and choose the latest stable release (or a labeled development prerelease for testing). Download its Windows x64 ZIP, extract it to a writable folder and double-click `RogueTD.exe`. No Python or installation wizard is required. The executable is unsigned; saves and scores stay in the extracted folder. Do not use the historical executable under `build/RogueTD/` for the updated game.
 
-Each qualified package has a release tag, exact source commit in the build information, and SHA-256 checksum. The current playable milestone retains the existing pathing limitations; branching paths and construction during combat are planned. See [Windows packaging](docs/PACKAGING.md).
+Each qualified package has a release tag, exact source commit in the build information, and SHA-256 checksum. The v1.7.0 milestone adds explicit branching, merging and independent routes. Crossing-path layouts, an arrow visibility toggle, independent entrance spawn scheduling, and construction during combat are planned for future updates. See [Windows packaging](docs/PACKAGING.md).
 
 ## Run the modular development version from source
 
@@ -22,9 +22,9 @@ python -m rogue_td
 
 Menu: arrow keys, Enter, D for difficulty. Game: 1–7 select towers, left click to build/select, right click to sell, Space starts a wave, U upgrades, R unlocks, T/Y target/priority, F speed, S save, Esc menu. M rerolls before the first wave or tower placement. Launch with `python -m rogue_td --debug` for unranked testing, including the 0 shortcut to wave 50. In leaderboards, D switches difficulty.
 
-## Map layouts (development branch)
+## Map layouts
 
-Single Path is a winding single route. Branching Path splits one entrance into two alternate lanes that rejoin or lead to separate goals. Multi Entrances generates two or three entrances with one to three destinations, including independent lanes, merging paths and split networks; destinations can be assigned per entrance or selected by weighted routes. Arrows show allowed travel directions, S/G labels identify entrances and goals, and the map seed is displayed below the grid. The entrance-to-goal legend shows destination chances. Existing v1.6 saves retain their original layout and routing; new schema-4 saves cannot be opened in v1.6. Keep separate folders for stable and preview builds.
+Single Path is a winding single route. Branching Path splits one entrance into two alternate lanes that rejoin or lead to separate goals. Multi Entrances generates two or three entrances with one to three destinations, including independent lanes, merging paths and split networks; destinations can be assigned per entrance or selected by weighted routes. Arrows show allowed travel directions, S/G labels identify entrances and goals, and the map seed is displayed below the grid. The entrance-to-goal legend shows destination chances. Existing v1.6 saves retain their original layout and routing; new schema-4 saves cannot be opened in v1.6. Use separate folders for different versions if you need to retain older saves.
 
 ## Testing and legacy comparison
 
