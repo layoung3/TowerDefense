@@ -16,6 +16,8 @@ import pygame
 
 from rogue_td.config import ALL_MODES, BUILD, COMBAT, SAVE_PATH
 from rogue_td.game import RogueTD
+from rogue_td.maps import generate_map
+from rogue_td.spawning import plan_spawns, validate_schedule
 from rogue_td.models import Enemy, PoisonEffect, SpawnGroup, SpawnLane, SpawnTicket, Tower
 
 
@@ -421,3 +423,73 @@ class GameTests(unittest.TestCase):
         self.assertEqual(brood.summons_left, 1)
         self.assertTrue(self.game.save_run())
         self.assertEqual(RogueTD().run.enemies, run.enemies)
+
+    def test_crossing_movement_keeps_each_assigned_route(self):
+        layout = next(m for seed in range(100)
+                      if len((m := generate_map("Multi Entrances", seed)).routes) == 2
+                      and len(set(m.routes[0].points) & set(m.routes[1].points)) == 1)
+        with patch.object(self.game, "new_map", return_value=layout):
+            self.game.new_run("Multi Entrances")
+        run = self.game.run
+        shared = next(iter(set(layout.routes[0].points) & set(layout.routes[1].points)))
+        expected = []
+        for i, route in enumerate(layout.routes):
+            self.game.spawn_enemy(i, SpawnGroup("grunt", 1, 100, 1))
+            enemy = run.enemies[-1]
+            before = route.points.index(shared) - 1
+            enemy.route_index = before
+            enemy.gx, enemy.gy = route.points[before]
+            expected.append(route.points[before + 2])
+        self.game.tick_enemies(1)
+        self.assertEqual([(e.gx, e.gy) for e in run.enemies], [shared, shared])
+        self.game.tick_enemies(1)
+        self.assertEqual([(e.gx, e.gy) for e in run.enemies], expected)
+
+    def test_schedule_budget_and_reproducibility(self):
+        run = self.new_run("Multi Entrances", 123)
+        groups = self.game.composition_for_wave(18)
+        for entrances in (1, 2, 3):
+            lanes = plan_spawns(groups, entrances, 123, 18, 10, self.game.spawn_gap_for_wave)
+            self.assertEqual(lanes, plan_spawns(groups, entrances, 123, 18, 10, self.game.spawn_gap_for_wave))
+            validate_schedule(lanes, groups, entrances)
+            self.assertEqual(sum(len(lane.pending) for lane in lanes), sum(g.count for g in groups))
+            if entrances > 1:
+                self.assertGreater(len({lane.next_at for lane in lanes}), 1)
+
+    def test_combat_construction_upgrade_unlock_and_save(self):
+        run = self.new_run()
+        run.coins = 1000
+        self.game.start_wave()
+        tower = self.place_arrow()
+        self.assertEqual(run.phase, COMBAT)
+        self.assertIn(tower, run.towers)
+        self.game.place_tower(tower.gx, tower.gy)
+        self.game.open_upgrades()
+        self.assertEqual(run.ui_mode, "upgrade")
+        clock = run.sim_time
+        self.game.update_game(1)
+        self.assertEqual(run.sim_time, clock)
+        coins = run.coins
+        self.game.sell_tower(tower.gx, tower.gy)
+        self.assertEqual(run.coins, coins)
+        self.game.apply_upgrade_choice(0)
+        self.assertAlmostEqual(tower.dmg_mod, 0.1)
+        self.game.open_unlocks()
+        self.assertEqual(run.ui_mode, "unlock")
+        self.game.apply_unlock_choice(0)
+        self.assertTrue(run.unlocked["frost"])
+        self.game.selected_tkey = "frost"
+        x, y = next((x, y) for y, row in enumerate(run.grid) for x, tile in enumerate(row)
+                    if tile == 2 and (x, y) != (tower.gx, tower.gy))
+        self.game.place_tower(x, y)
+        self.assertEqual(len(run.towers), 2)
+        self.game.handle_game_event(pygame.event.Event(pygame.KEYDOWN, key=pygame.K_i))
+        self.game.draw_game()
+        self.assertTrue(self.game.save_run())
+        restored = RogueTD()
+        self.assertEqual(restored.run.phase, COMBAT)
+        self.assertEqual(restored.run.ui_mode, "wave_info")
+        restored.continue_run()
+        restored.handle_game_event(pygame.event.Event(pygame.KEYDOWN, key=pygame.K_i))
+        restored.update_game(0.1)
+        self.assertGreater(restored.run.sim_time, clock)

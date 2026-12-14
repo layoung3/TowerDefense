@@ -6,7 +6,7 @@ A Python/Pygame tower defense and roguelike game. The original v1.5.9 includes r
 
 Visit [GitHub Releases](https://github.com/layoung3/TowerDefense/releases) and choose the latest stable release (or a labeled development prerelease for testing). Download its Windows x64 ZIP, extract it to a writable folder and double-click `RogueTD.exe`. No Python or installation wizard is required. The executable is unsigned; saves and scores stay in the extracted folder. Do not use the historical executable under `build/RogueTD/` for the updated game.
 
-Each qualified package has a release tag, exact source commit in the build information, and SHA-256 checksum. The v1.7.0 milestone adds explicit branching, merging and independent routes. Crossing-path layouts, an arrow visibility toggle, independent entrance spawn scheduling, and construction during combat are planned for future updates. See [Windows packaging](docs/PACKAGING.md).
+Each qualified package has a release tag, exact source commit in the build information, and SHA-256 checksum. The v1.7.0 milestone adds explicit branching, merging and independent routes. The v1.8 development preview additionally supports crossing paths, toggleable route arrows, independent randomized entrance scheduling, new enemies and bosses, wave modifiers, and construction during combat. See [Windows packaging](docs/PACKAGING.md).
 
 ## Run the modular development version from source
 
@@ -20,11 +20,11 @@ python -m pip install -r requirements.txt
 python -m rogue_td
 ```
 
-Menu: arrow keys, Enter, D for difficulty. Game: 1–7 select towers, left click to build/select, right click to sell, Space starts a wave, U upgrades, R unlocks, T/Y target/priority, F speed, S save, Esc menu. M rerolls before the first wave or tower placement. Launch with `python -m rogue_td --debug` for unranked testing, including the 0 shortcut to wave 50. In leaderboards, D switches difficulty.
+Menu: arrow keys, Enter, D for difficulty. Game: 1–7 select towers, left click to build/select, right click to sell, Space starts a wave, U upgrades, R unlocks, T/Y target/priority, F speed, S save, Esc menu. A toggles directional arrows, I opens wave information, and M rerolls before the first wave or tower placement. Towers can be placed and sold while enemies are active; upgrade, unlock and wave-info dialogs pause combat. Launch with `python -m rogue_td --debug` for unranked testing, including the 0 shortcut to wave 50. In leaderboards, D switches difficulty.
 
 ## Map layouts
 
-Single Path is a winding single route. Branching Path splits one entrance into two alternate lanes that rejoin or lead to separate goals. Multi Entrances generates two or three entrances with one to three destinations, including independent lanes, merging paths and split networks; destinations can be assigned per entrance or selected by weighted routes. Arrows show allowed travel directions, S/G labels identify entrances and goals, and the map seed is displayed below the grid. The entrance-to-goal legend shows destination chances. Existing v1.6 saves retain their original layout and routing; new schema-4 saves cannot be opened in v1.6. Use separate folders for different versions if you need to retain older saves.
+Single Path is a winding single route. Branching Path splits one entrance into two alternate lanes that rejoin or lead to separate goals. Multi Entrances generates two or three entrances with one to three destinations, including independent lanes, merging paths and split networks; destinations can be assigned per entrance or selected by weighted routes. Arrows show allowed travel directions, S/G labels identify entrances and goals, and the map seed is displayed below the grid. The entrance-to-goal legend shows destination chances. Existing saves retain their layout and routing; new schema-5 saves cannot be opened in v1.7.0 or earlier. Use separate folders for different versions if you need to retain older saves.
 
 ## Testing and legacy comparison
 
@@ -35,3 +35,5 @@ python -m unittest discover -s tests -v
 The tests exercise representative game behavior and save/load integrity using headless Pygame. Install the dependencies before testing. To run the untouched original, use `python rogue_td_update_v1_5_9.py`. The modular game now uses `rogue_td_save.json` with a versioned save format; the original `td_save.json` remains untouched and can still be opened by the original program. The new leaderboard file is `rogue_td_leaderboards.json`, separated by map mode and difficulty. Old leaderboard data remains untouched. CP02A schema-2 saves migrate as unranked because their debug history and poison sources cannot be verified.
 
 Development: [contributing](CONTRIBUTING.md) · [architecture](docs/ARCHITECTURE.md) · [roadmap](docs/ROADMAP.md) · [baseline](docs/BASELINE.md). MIT license applies to the original repository.
+
+See [CP04 development notes](docs/CP04.md) for new enemies, bosses, spawn pacing and save compatibility.

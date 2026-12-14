@@ -66,6 +66,10 @@ class InputMixin:
             if ev.key == pygame.K_a:
                 r.show_arrows = not r.show_arrows
                 return
+            if ev.key == pygame.K_s:
+                if self.save_run():
+                    self.log("Saved.")
+                return
             if r.ui_mode == "wave_info":
                 if ev.key in (pygame.K_i, pygame.K_ESCAPE):
                     r.ui_mode = "none"
@@ -135,9 +139,6 @@ class InputMixin:
             elif ev.key == pygame.K_f:
                 r.fast = not r.fast
                 self.log(f"Speed {('2x' if r.fast else '1x')}")
-            elif ev.key == pygame.K_s:
-                if self.save_run():
-                    self.log("Saved.")
             elif ev.key == pygame.K_m and r.phase == BUILD:
                 # Free rerolls are allowed before any investment; later rerolls are debug-only.
                 if r.wave != 1 or r.next_tower_id > 1 or r.score or r.sim_time:
@@ -211,9 +212,9 @@ class InputMixin:
                     i = (prios.index(sel.prio) + 1) % len(prios)
                     sel.prio = prios[i]
                     self.log(f"Priority → {sel.prio}")
-        elif ev.type == pygame.MOUSEBUTTONDOWN:
+        elif ev.type == pygame.MOUSEBUTTONDOWN and r.ui_mode == "none":
             T = self.tile_size()
-            mx, my = pygame.mouse.get_pos()
+            mx, my = ev.pos
             gx = (mx - MARGIN_X) // T
             gy = (my - MARGIN_Y) // T
             if 0 <= gx < GRID_W and 0 <= gy < GRID_H:

@@ -166,6 +166,7 @@ class RunState:
     towers: List[Tower] = field(default_factory=list)
     enemies: List[Enemy] = field(default_factory=list)
     spawn_groups: List[SpawnGroup] = field(default_factory=list)
+    # Retained for decoding pre-independent-spawn saves; not used for new waves.
     next_spawn_t: float = 0.0
     spawn_group_idx: int = 0
     spawn_rot: int = 0

@@ -108,10 +108,10 @@ class RenderingMixin:
                 )
             else:
                 ok = (
-                    r.phase == BUILD
-                    and r.grid[gy][gx] == 2
+                    r.grid[gy][gx] == 2
                     and self.selected_tkey
                     and r.unlocked.get(self.selected_tkey, False)
+                    and r.coins >= self.specs[self.selected_tkey].base_cost
                 )
                 pygame.draw.rect(
                     self.screen,
@@ -120,8 +120,7 @@ class RenderingMixin:
                     2,
                 )
             if (
-                r.phase == BUILD
-                and self.selected_tkey
+                self.selected_tkey
                 and r.unlocked.get(self.selected_tkey, False)
             ):
                 spec = self.specs[self.selected_tkey]
@@ -728,7 +727,9 @@ class RenderingMixin:
         run = self.run
         y = 646
         modifier = self.wave_modifier(run.wave)[0]
-        text = f"Wave {run.wave}: {modifier} | I: wave details (pauses combat)"
+        details = {"Normal": "", "Rush": " (+20% speed)",
+                   "Fortified": " (+20% HP)", "Surge": " (30% shorter spawn gaps)"}
+        text = f"Wave {run.wave}: {modifier}{details[modifier]} | I: wave details"
         self.screen.blit(self.font_small.render(text, True, COL_TEXT), (MARGIN_X, y))
         warning = self.next_boss_warning(run.wave)
         if warning:
@@ -744,9 +745,11 @@ class RenderingMixin:
         x, y, width, height = 150, 65, 980, 590
         pygame.draw.rect(self.screen, COL_PANEL, (x, y, width, height))
         pygame.draw.rect(self.screen, (90, 90, 110), (x, y, width, height), 2)
-        self.screen.blit(self.font_big.render(f"Wave {run.wave} — {self.wave_modifier(run.wave)[0]}", True, COL_TEXT), (x + 20, y + 14))
+        title = "Remaining spawns" if run.phase == COMBAT else "Upcoming roster"
+        self.screen.blit(self.font_big.render(f"Wave {run.wave} — {self.wave_modifier(run.wave)[0]} — {title}", True, COL_TEXT), (x + 20, y + 14))
         yy = y + 55
-        _, groups = self.preview_text_for_wave(run.wave)
+        _, planned_groups = self.preview_text_for_wave(run.wave)
+        groups = [g for g in run.spawn_groups if g.count > 0] if run.phase == COMBAT else planned_groups
         for group in groups:
             spec = ENEMY_TYPES[group.etype]
             line = f"{spec.name} x{group.count} | HP {group.hp:.0f} | Speed {group.speed:.2f} | Armor {group.armor:g}"

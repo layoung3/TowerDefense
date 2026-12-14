@@ -3,7 +3,6 @@
 from .config import (
     GRID_W,
     GRID_H,
-    BUILD,
 )
 from .models import (
     Tower,
@@ -15,7 +14,7 @@ class TowerMixin:
 
     def place_tower(self, gx, gy):
         r = self.run
-        if r.phase != BUILD or r.ui_mode != "none":
+        if r.ui_mode != "none":
             return
         if not (0 <= gx < GRID_W and 0 <= gy < GRID_H):
             return
@@ -47,6 +46,8 @@ class TowerMixin:
 
     def sell_tower(self, gx, gy):
         r = self.run
+        if r.ui_mode != "none":
+            return
         for i, t in enumerate(r.towers):
             if t.gx == gx and t.gy == gy:
                 refund = int(self.specs[t.tkey].base_cost * 0.6)

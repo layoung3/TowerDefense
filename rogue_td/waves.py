@@ -130,12 +130,9 @@ class WaveMixin:
         r.spawn_groups = [
             SpawnGroup(g.etype, g.count, g.hp, g.speed, g.armor, g.boss) for g in groups
         ]
-        r.spawn_group_idx = 0
-        r.spawn_rot = 0
         # A new wave starts with all towers ready to fire.
         for tower in r.towers:
             tower.last_shot = -1e9
-        r.next_spawn_t = r.sim_time
         self.prepare_spawn_lanes()
         self.log(f"Wave {r.wave} begins!")
 

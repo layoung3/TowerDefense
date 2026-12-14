@@ -4,9 +4,6 @@ import random
 from collections import (
     defaultdict,
 )
-from .config import (
-    BUILD,
-)
 from .models import (
     Tower,
 )
@@ -16,8 +13,9 @@ class ProgressionMixin:
     """In-run upgrades, unlocks, recap and relic choices."""
 
     def open_upgrades(self):
+        # Upgrade and unlock dialogs pause simulation in either phase.
         r = self.run
-        if r.phase != BUILD or r.ui_mode != "none":
+        if r.ui_mode != "none":
             return
         sel = next((t for t in r.towers if t.selected), None)
         if not sel:
@@ -81,7 +79,7 @@ class ProgressionMixin:
 
     def open_unlocks(self):
         r = self.run
-        if r.phase != BUILD or r.ui_mode != "none":
+        if r.ui_mode != "none":
             return
         choices = [
             k
