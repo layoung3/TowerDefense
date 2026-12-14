@@ -24,4 +24,4 @@ python -m unittest discover -s tests -v
 
 The tests include source-structure parity and Pygame headless runtime comparisons. Runtime tests are skipped if Pygame is absent; skipped tests do not qualify the game for a playable release. To run the untouched original, use `python rogue_td_update_v1_5_9.py`. Both entry points use the same legacy save filenames in the current working directory; use separate working directories when comparing real runs.
 
-Development: [architecture](docs/ARCHITECTURE.md) · [roadmap](docs/ROADMAP.md) · [baseline](docs/BASELINE.md). MIT license applies to the original repository.
+Development: [contributing](CONTRIBUTING.md) · [architecture](docs/ARCHITECTURE.md) · [roadmap](docs/ROADMAP.md) · [baseline](docs/BASELINE.md). MIT license applies to the original repository.

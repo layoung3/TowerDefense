@@ -21,10 +21,10 @@ The original file is retained verbatim as a baseline. The new primary entry poin
 
 All 72 original game methods were copied without body changes; constants, model definitions and free pathfinding helpers were copied verbatim. The module imports use the same shared Python libraries, configuration, models and helpers. Direct self-method references were checked for coverage. Pygame-dependent rendering and input are separate from the model and map modules. Game logic still shares the legacy controller state; visual effect hooks remain connected intentionally for parity.
 
-## Qualification
+## Qualification (historical CP01 evidence)
 
 - Original source remains unchanged at blob `7f0c08b518b8aba30d4e9e78cbcdd15d84222b13`.
 - Structural extraction checks: all 72 methods assigned exactly once; all generated method text matched original; all direct self-method calls resolved; original model/config/helper text preserved.
 - Automated Python tests cover AST parity, seeded maps and wave composition, tower upgrade/relic flow, first-wave simulation/recap, legacy save format and application exit using headless SDL.
-- Python runtime testing remains pending in the review environment because Pygame installation was blocked by DNS/network access. No claim of playable release readiness is made until real runtime tests pass.
+- CP01 qualified in GitHub Actions on Python 3.12 with Pygame 2.6.1: all seven tests passed (2.121 seconds; no skips). [Run 49308982000](https://github.com/layoung3/TowerDefense/actions/runs/49308982000), exact candidate `470610db355acb2b4ff2d508a92f6eeb16f2ad34`. The legacy save test emitted an unclosed-file ResourceWarning, deferred to CP02. No manual graphical playtest was performed.
 - Known gameplay defects are intentionally preserved and tracked in the baseline. CP02 addresses them.
