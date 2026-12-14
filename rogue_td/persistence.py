@@ -107,6 +107,12 @@ def _decode_run(payload):
         or run.ui_mode not in ("none", "upgrade", "unlock", "recap", "relic", "wave_info", "targeting", "priority")
     ):
         raise ValueError("Invalid run state")
+    if not run.legacy_loadout:
+        if (not run.run_id or not 1 <= len(run.loadout) <= 4
+                or len(set(run.loadout)) != len(run.loadout)
+                or set(run.loadout) != {key for key, enabled in run.unlocked.items() if enabled}
+                or any(t.tkey not in run.loadout for t in run.towers)):
+            raise ValueError("Invalid saved loadout")
     if run.spawn_lanes:
         validate_schedule(run.spawn_lanes, run.spawn_groups, len(run.starts))
     if any(e.etype != "skeleton" or e.hp != 0 or e.revives_left != 0
@@ -159,7 +165,7 @@ class PersistenceMixin:
             schema = data["schema"]
             if schema == 2:
                 payload = _migrate_schema_two(data["run"])
-            elif schema in (3, 4, 5, SAVE_SCHEMA):
+            elif schema in (3, 4, 5, 6, SAVE_SCHEMA):
                 payload = data["run"]
             else:
                 raise ValueError("Unsupported save schema")
@@ -167,7 +173,8 @@ class PersistenceMixin:
             selected = data.get("selected_tkey")
             if selected is not None and selected not in self.specs:
                 raise ValueError("Unknown selected tower")
-            if any(t.tkey not in self.specs for t in run.towers):
+            if (any(t.tkey not in self.specs for t in run.towers)
+                    or any(key not in self.specs for key in run.loadout)):
                 raise ValueError("Unknown saved tower")
         except FileNotFoundError:
             return False
@@ -177,7 +184,8 @@ class PersistenceMixin:
         self.run = run
         if self.debug:
             run.ranked = False
-        self.selected_tkey = selected
+        self.selected_tkey = selected if run.unlocked.get(selected, False) else None
+        self.sidebar_scroll = 0
         self.ftexts.clear()
         self.projectiles.clear()
         return True

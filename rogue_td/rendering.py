@@ -4,6 +4,7 @@ import time
 import pygame
 from .enemy_types import ENEMY_TYPES
 from .tower_menu import menu_options, menu_layout
+from .account import TOWER_COSTS, LOADOUT_LIMIT
 from .config import (
     VERSION,
     SCREEN_W,
@@ -342,13 +343,16 @@ class RenderingMixin:
         if not run.ranked:
             add("Unranked run")
         add("Controls", self.font, gap=5)
-        add("1–7 select | U upgrade | T targeting | Y priority | R unlock")
+        add("1–7 select | U upgrade | T targeting | Y priority" + (" | R unlock" if run.legacy_loadout else ""))
         add("Space start | RMB sell | F speed | A arrows | I wave info")
         add("M reroll | S save | Esc cancel/menu | Wheel / PgUp / PgDn scroll", gap=8)
         if self.debug:
             add("0: test wave 50")
-        add("Towers", self.font_big, gap=6)
-        for i, (key, spec) in enumerate(self.specs.items(), 1):
+        add(f"Boss tokens: {self.profile.currency}", color=(245, 210, 130), gap=8)
+        add("Towers" if run.legacy_loadout else "Your Loadout", self.font_big, gap=6)
+        order = list(self.specs) if run.legacy_loadout else run.loadout
+        for i, key in enumerate(order, 1):
+            spec = self.specs[key]
             locked = not run.unlocked.get(key, False)
             label = f"[{i}] {spec.name} ${spec.base_cost}" + (" (LOCKED)" if locked else "")
             if self.selected_tkey == key:
@@ -552,6 +556,7 @@ class RenderingMixin:
             "New Game",
             "Continue" if self.run else "Continue (no save)",
             "Leaderboards",
+            "Tower Collection / Loadout",
             "Quit",
         ]
         for i, it in enumerate(items):
@@ -569,6 +574,40 @@ class RenderingMixin:
             self.font.render(f"Difficulty: {diff} (press D)", True, COL_TEXT),
             (cx - 160, cy - 100),
         )
+
+    def loadout_rows(self):
+        """Shared row hitboxes for the collection and pre-run selection."""
+        return [(key, pygame.Rect(140, 140 + i * 61, 780, 53),
+                 pygame.Rect(934, 140 + i * 61, 206, 53))
+                for i, key in enumerate(self.specs)]
+
+    def draw_loadout(self):
+        self.screen.fill(COL_BG)
+        title = "Choose Your Loadout" if self.loadout_start_new else "Tower Collection"
+        self.screen.blit(self.font_big.render(title, True, COL_TEXT), (140, 26))
+        status = f"Boss tokens: {self.profile.currency}   |   Slots: {len(self.loadout_draft)}/{LOADOUT_LIMIT}"
+        self.screen.blit(self.font.render(status, True, (245, 210, 130)), (140, 67))
+        self.screen.blit(self.font_small.render("Click tower / press 1–7 to toggle. Click unlock / Shift+number to buy.", True, COL_TEXT), (140, 100))
+        for i, (key, rect, buy) in enumerate(self.loadout_rows(), 1):
+            spec = self.specs[key]
+            owned = key in self.profile.unlocked
+            chosen = key in self.loadout_draft
+            pygame.draw.rect(self.screen, (47, 70, 61) if chosen else (36, 43, 55), rect, border_radius=5)
+            pygame.draw.rect(self.screen, spec.color, (rect.x + 12, rect.y + 13, 26, 26), border_radius=4)
+            slot = f"Slot {self.loadout_draft.index(key)+1}" if chosen else "Unlocked" if owned else "Locked"
+            label = f"[{i}] {spec.name} — {slot}"
+            self.screen.blit(self.font.render(label, True, COL_TEXT), (rect.x + 50, rect.y + 5))
+            stats = f"Cost {spec.base_cost} coins | Damage {spec.dmg:g} | Rate {spec.rof:g}/s | Range {spec.rng}"
+            self.screen.blit(self.font_small.render(stats, True, (175, 189, 208)), (rect.x + 50, rect.y + 30))
+            cost = TOWER_COSTS[key]
+            color = (50, 82, 65) if not owned and self.profile.currency >= cost else (39, 46, 58)
+            pygame.draw.rect(self.screen, color, buy, border_radius=5)
+            label = "Owned" if owned else f"Unlock: {cost} tokens"
+            self.screen.blit(self.font.render(label, True, COL_TEXT), (buy.x + 12, buy.y + 17))
+        self.screen.blit(self.font_small.render(self.loadout_status, True, COL_TEXT), (140, 582))
+        action = "ENTER: Start new run" if self.loadout_start_new else "ENTER: Save loadout"
+        self.screen.blit(self.font.render(action + "   |   ESC: Back", True, COL_TEXT), (140, 625))
+        self.screen.blit(self.font_small.render("Boss rewards: wave 5 = 1 token, wave 10 = 2, wave 15 = 3, and so on.", True, COL_TEXT), (140, 658))
 
     def draw_leaderboards(self):
         self.screen.fill(COL_BG)

@@ -1,6 +1,7 @@
 """Game initialization, state transitions and main loop."""
 
 import argparse
+from uuid import uuid4
 import pygame
 from typing import (
     List,
@@ -22,6 +23,7 @@ from .models import (
 )
 
 
+from .account import AccountMixin, LOADOUT_LIMIT
 from .maps import MapMixin
 from .persistence import PersistenceMixin
 from .waves import WaveMixin
@@ -36,6 +38,7 @@ from .pathfinding import RouteCache
 
 
 class RogueTD(
+    AccountMixin,
     MapMixin,
     PersistenceMixin,
     WaveMixin,
@@ -94,9 +97,16 @@ class RogueTD(
             "sniper": "Sn",
         }
         self.run: Optional[RunState] = None
+        self.loadout_draft = []
+        self.loadout_status = ""
+        self.load_profile()
         self.load_save_if_exists()
 
-    def new_run(self, mode):
+    def new_run(self, mode, loadout=None):
+        keys = list(self.profile.loadout if loadout is None else loadout)
+        if (not 1 <= len(keys) <= LOADOUT_LIMIT or len(set(keys)) != len(keys)
+                or not set(keys).issubset(self.profile.unlocked)):
+            raise ValueError("Invalid run loadout")
         diff = DIFFICULTIES[self.diff_sel]
         layout = self.new_map(mode)
         base_coins = {"Easy": 240, "Normal": 180, "Hard": 150}[diff]
@@ -104,6 +114,10 @@ class RogueTD(
         self.run = RunState(
             mode=mode,
             ranked=not self.debug,
+            run_id=uuid4().hex,
+            legacy_loadout=False,
+            loadout=keys,
+            unlocked={key: key in keys for key in self.specs},
             difficulty=diff,
             coins=base_coins,
             lives=lives,
@@ -182,6 +196,8 @@ class RogueTD(
                     self.handle_menu_event(ev)
                 elif self.state == "leaderboard":
                     self.handle_leader_event(ev)
+                elif self.state == "loadout":
+                    self.handle_loadout_event(ev)
                 elif self.state == "name_entry":
                     self.handle_name_event(ev)
                 elif self.state == "game":
@@ -190,6 +206,8 @@ class RogueTD(
                 self.draw_menu()
             elif self.state == "leaderboard":
                 self.draw_leaderboards()
+            elif self.state == "loadout":
+                self.draw_loadout()
             elif self.state == "name_entry":
                 self.draw_name_entry()
             elif self.state == "game":

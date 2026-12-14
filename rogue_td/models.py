@@ -189,3 +189,6 @@ class RunState:
     show_arrows: bool = True
     spawn_lanes: List[SpawnLane] = field(default_factory=list)
     fallen_skeletons: List[Enemy] = field(default_factory=list)
+    run_id: str = ""
+    legacy_loadout: bool = True
+    loadout: List[str] = field(default_factory=list)

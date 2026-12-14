@@ -115,6 +115,9 @@ class ProgressionMixin:
         r = self.run
         if r.ui_mode != "none":
             return
+        if not r.legacy_loadout:
+            self.log("Unlock towers in the main menu before your next run.")
+            return
         choices = [
             k
             for k in ["frost", "storm", "poison", "chain", "sniper"]
@@ -136,7 +139,7 @@ class ProgressionMixin:
 
     def apply_unlock_choice(self, idx):
         r = self.run
-        if r.ui_mode != "unlock":
+        if r.ui_mode != "unlock" or not r.legacy_loadout:
             return
         labels = r.ui_data["labels"]
         choices = r.ui_data["choices"]

@@ -2,6 +2,7 @@
 
 import pygame
 from .tower_menu import menu_options, menu_layout
+from .account import LOADOUT_LIMIT, TOWER_COSTS
 from .config import (
     SCREEN_W,
     SIDEBAR_W,
@@ -18,12 +19,18 @@ from .config import (
 class InputMixin:
     """Pygame keyboard and mouse event handling."""
 
+    def open_loadout(self, start_new):
+        self.loadout_draft = list(self.profile.loadout)
+        self.loadout_start_new = start_new
+        self.state = "loadout"
+        self.loadout_status = "Choose towers for your next run."
+
     def handle_menu_event(self, ev):
         if ev.type == pygame.KEYDOWN:
             if ev.key == pygame.K_UP:
-                self.menu_sel = (self.menu_sel - 1) % 4
+                self.menu_sel = (self.menu_sel - 1) % 5
             elif ev.key == pygame.K_DOWN:
-                self.menu_sel = (self.menu_sel + 1) % 4
+                self.menu_sel = (self.menu_sel + 1) % 5
             elif ev.key == pygame.K_LEFT and self.menu_sel == 0:
                 self.mode_sel = (self.mode_sel - 1) % len(ALL_MODES)
             elif ev.key == pygame.K_RIGHT and self.menu_sel == 0:
@@ -32,13 +39,67 @@ class InputMixin:
                 self.diff_sel = (self.diff_sel + 1) % len(DIFFICULTIES)
             elif ev.key == pygame.K_RETURN:
                 if self.menu_sel == 0:
-                    self.new_run(ALL_MODES[self.mode_sel])
+                    self.open_loadout(True)
                 elif self.menu_sel == 1 and self.run:
                     self.continue_run()
                 elif self.menu_sel == 2:
                     self.state = "leaderboard"
                 elif self.menu_sel == 3:
+                    self.open_loadout(False)
+                elif self.menu_sel == 4:
                     self.running = False
+
+    def loadout_toggle(self, key):
+        if key not in self.profile.unlocked:
+            self.loadout_status = "Locked — purchase it with boss tokens first."
+        elif key in self.loadout_draft:
+            self.loadout_draft.remove(key)
+        elif len(self.loadout_draft) < LOADOUT_LIMIT:
+            self.loadout_draft.append(key)
+        else:
+            self.loadout_status = f"Only {LOADOUT_LIMIT} slots. Remove a tower first."
+
+    def handle_loadout_event(self, ev):
+        if ev.type == pygame.KEYDOWN:
+            if ev.key == pygame.K_ESCAPE:
+                self.state = "menu"
+            elif ev.key == pygame.K_RETURN:
+                if not self.loadout_draft:
+                    self.loadout_status = "Select at least one tower."
+                    return
+                if self.profile_read_only:
+                    if self.loadout_start_new:
+                        self.new_run(ALL_MODES[self.mode_sel], self.loadout_draft)
+                    else:
+                        self.state = "menu"
+                    return
+                if not self.save_loadout(self.loadout_draft):
+                    self.loadout_status = "Could not save loadout."
+                    return
+                if self.loadout_start_new:
+                    self.new_run(ALL_MODES[self.mode_sel], self.loadout_draft)
+                else:
+                    self.state = "menu"
+            elif pygame.K_1 <= ev.key <= pygame.K_7:
+                key = list(self.specs)[ev.key - pygame.K_1]
+                if pygame.key.get_mods() & pygame.KMOD_SHIFT:
+                    if self.purchase_tower(key):
+                        self.loadout_status = f"{self.specs[key].name} permanently unlocked."
+                    else:
+                        self.loadout_status = self._last_log or "Already unlocked."
+                else:
+                    self.loadout_toggle(key)
+        elif ev.type == pygame.MOUSEBUTTONDOWN and ev.button == 1:
+            for key, toggle_rect, buy_rect in self.loadout_rows():
+                if toggle_rect.collidepoint(ev.pos):
+                    self.loadout_toggle(key)
+                    return
+                if buy_rect.collidepoint(ev.pos):
+                    if self.purchase_tower(key):
+                        self.loadout_status = f"{self.specs[key].name} permanently unlocked."
+                    else:
+                        self.loadout_status = self._last_log or "Already unlocked."
+                    return
 
     def handle_leader_event(self, ev):
         if ev.type == pygame.KEYDOWN:
@@ -189,16 +250,8 @@ class InputMixin:
                     pygame.K_6: 5,
                     pygame.K_7: 6,
                 }[ev.key]
-                order = [
-                    "arrow",
-                    "cannon",
-                    "frost",
-                    "storm",
-                    "poison",
-                    "chain",
-                    "sniper",
-                ]
-                if r.unlocked.get(order[idx], False):
+                order = list(self.specs) if r.legacy_loadout else r.loadout
+                if idx < len(order) and r.unlocked.get(order[idx], False):
                     self.selected_tkey = order[idx]
                     for tower in r.towers:
                         tower.selected = False

@@ -80,6 +80,7 @@ class CombatMixin:
                 self.run.fallen_skeletons.append(target)
             else:
                 self.on_kill(tower, self.specs[tower.tkey] if tower is not None else None)
+                self.award_boss_currency(target)
 
     def apply_poison_damage(self, target, effect, amount):
         # Poison bypasses armor as before. Sold towers cannot credit replacements.
