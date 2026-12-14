@@ -135,10 +135,10 @@ class InputMixin:
                         self.log("Reroll is only available before the first wave or tower.")
                         return
                     r.ranked = False
-                grid, starts, exits = self.new_map(r.mode)
-                r.grid = grid
-                r.starts = starts
-                r.exits = exits
+                layout = self.new_map(r.mode)
+                r.grid, r.starts, r.exits = layout.grid, layout.starts, layout.exits
+                r.route_plan, r.route_policy = layout.routes, layout.policy
+                r.map_seed = layout.seed
                 r.towers.clear()
                 r.enemies.clear()
                 self.ftexts.clear()

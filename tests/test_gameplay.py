@@ -262,13 +262,15 @@ class GameTests(unittest.TestCase):
         # Recreate the CP02A save shape, which lacked source IDs and ranking.
         data["schema"] = 2
         old = data["run"]
-        for key in ("ranked", "next_tower_id", "next_enemy_id"):
+        for key in ("ranked", "next_tower_id", "next_enemy_id", "route_plan", "route_policy", "map_seed"):
             old.pop(key)
         for t in old["towers"]:
             t.pop("id")
             t.pop("kills")
         for e in old["enemies"]:
             e.pop("slow_amount")
+            e.pop("route_id")
+            e.pop("route_index")
             e["dots"] = [[d["dps"], d["until"]] for d in e["dots"]]
         Path(SAVE_PATH).write_text(json.dumps(data), encoding="utf-8")
         restored = RogueTD()
@@ -277,7 +279,7 @@ class GameTests(unittest.TestCase):
         self.assertEqual(restored.run.coins, run.coins)
         self.assertEqual(restored.run.enemies[0].dots[0].tower_id, 0)
         self.assertTrue(restored.save_run())
-        self.assertEqual(json.loads(Path(SAVE_PATH).read_text())["schema"], 3)
+        self.assertEqual(json.loads(Path(SAVE_PATH).read_text())["schema"], 4)
 
     def test_poison_from_sold_tower_cannot_credit_replacement(self):
         run = self.new_run()
@@ -296,10 +298,10 @@ class GameTests(unittest.TestCase):
         self.assertEqual(run.coins - coins, 5)
         self.assertEqual((replacement.kills, replacement.xp, replacement.dmg_done), (0, 0, 0))
 
-    def test_two_modes_through_boss_and_relic_wave(self):
+    def test_all_modes_through_boss_and_relic_wave(self):
         # A deterministic budget-limited smoke playthrough, not a balance benchmark.
         self.game.diff_sel = 0
-        for mode, seed in (("Single Path", 12345), ("Multi Entrances", 2026)):
+        for mode, seed in (("Single Path", 12345), ("Multi Entrances", 2026), ("Branching Path", 777)):
             with self.subTest(mode=mode):
                 run = self.new_run(mode, seed)
                 path = [(x, y) for y, row in enumerate(run.grid)
@@ -341,3 +343,37 @@ class GameTests(unittest.TestCase):
                         self.assertEqual(run.ui_mode, "relic")
                         self.game.apply_relic_choice(0)
                 print(f"Smoke playthrough: {mode}; 10 waves cleared; {run.lives} lives remaining")
+
+    def test_explicit_routes_follow_both_branches_and_resume(self):
+        run = self.new_run("Branching Path", 42)
+        self.assertEqual(len(run.route_plan), 2)
+        for _ in range(20):
+            self.game.spawn_enemy(0, SpawnGroup("grunt", 1, 100, 1))
+        self.assertEqual({enemy.route_id for enemy in run.enemies}, {0, 1})
+        for _ in range(15):
+            run.sim_time += 1
+            self.game.tick_enemies(1)
+        self.assertTrue(self.game.save_run())
+        restored = RogueTD()
+        self.assertEqual(restored.run.route_plan, run.route_plan)
+        self.assertEqual(restored.run.enemies, run.enemies)
+        for enemy in restored.run.enemies:
+            route = restored.run.route_plan[enemy.route_id].points
+            self.assertEqual((enemy.gx, enemy.gy), route[enemy.route_index])
+            self.assertEqual(restored.remaining_route(enemy),
+                             len(route) - 1 - enemy.route_index - enemy.progress)
+        for _ in range(100):
+            if not restored.run.enemies:
+                break
+            restored.run.sim_time += 1
+            restored.tick_enemies(1)
+        self.assertFalse(restored.run.enemies)
+
+    def test_blocked_entrance_does_not_stall_other_spawns(self):
+        run = self.new_run("Multi Entrances", 123)
+        self.game.spawn_enemy(0, SpawnGroup("grunt", 1, 100, 0))
+        run.spawn_groups = [SpawnGroup("grunt", 2, 100, 1)]
+        run.spawn_rot = 0
+        self.game.spawn_from_group()
+        self.assertEqual(run.spawn_groups[0].count, 1)
+        self.assertEqual((run.enemies[-1].gx, run.enemies[-1].gy), run.starts[1])

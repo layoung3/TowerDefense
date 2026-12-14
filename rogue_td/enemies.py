@@ -1,6 +1,7 @@
 """Enemy spawning, movement and status effects."""
 
 from .config import COMBAT
+from .routing import choose_route
 from .models import (
     Enemy,
     SpawnGroup,
@@ -21,13 +22,16 @@ class EnemyMixin:
         for _ in range(len(r.spawn_groups)):
             g = r.spawn_groups[r.spawn_group_idx]
             if g.count > 0:
-                si = r.spawn_rot % max(1, len(r.starts))
-                if not self.start_is_clear(si, g.etype):
+                # A blocked entrance must not stall other available entrances.
+                si = next((index % len(r.starts)
+                           for index in range(r.spawn_rot, r.spawn_rot + len(r.starts))
+                           if self.start_is_clear(index % len(r.starts), g.etype)), None)
+                if si is None:
                     return True
                 self.spawn_enemy(si, g)
                 g.count -= 1
                 r.spawn_group_idx = (r.spawn_group_idx + 1) % len(r.spawn_groups)
-                r.spawn_rot += 1
+                r.spawn_rot = (si + 1) % len(r.starts)
                 return any((gr.count > 0 for gr in r.spawn_groups))
             else:
                 r.spawn_group_idx = (r.spawn_group_idx + 1) % len(r.spawn_groups)
@@ -50,8 +54,20 @@ class EnemyMixin:
         r.next_enemy_id += 1
         e.tag_fast = g.etype in ("runner", "swarm")
         e.tag_swarm = g.etype == "swarm"
-        e.path_goal = self.enemy_to_exit(e)
+        if r.route_plan:
+            e.route_id = choose_route(r.route_plan, (sx, sy), r.map_seed, e.id)
+            e.path_goal = r.route_plan[e.route_id].points[-1]
+        else:
+            # Preserve existing saved runs on their original maps.
+            e.path_goal = self.enemy_to_exit(e)
         r.enemies.append(e)
+
+    def remaining_route(self, enemy):
+        """Distance along the assigned lane, not a shortcut across the grid."""
+        if enemy.route_id is not None:
+            route = self.run.route_plan[enemy.route_id]
+            return len(route.points) - 1 - enemy.route_index - enemy.progress
+        return self.routes().remaining((enemy.gx, enemy.gy), enemy.path_goal) - enemy.progress
 
     def tick_enemies(self, dt):
         r = self.run
@@ -82,10 +98,19 @@ class EnemyMixin:
             e.progress += spd * dt
             while e.progress >= 1.0:
                 e.progress -= 1.0
-                nx, ny = self.routes().next_step((e.gx, e.gy), e.path_goal)
-                if (nx, ny) == (e.gx, e.gy):
+                if e.route_id is not None:
+                    route = r.route_plan[e.route_id]
+                    if e.route_index >= len(route.points) - 1:
+                        break
+                    e.route_index += 1
+                    e.gx, e.gy = route.points[e.route_index]
+                else:
+                    nx, ny = self.routes().next_step((e.gx, e.gy), e.path_goal)
+                    if (nx, ny) == (e.gx, e.gy):
+                        break
+                    e.gx, e.gy = (nx, ny)
+                if (e.gx, e.gy) == e.path_goal:
                     break
-                e.gx, e.gy = (nx, ny)
             if (e.gx, e.gy) == e.path_goal:
                 r.enemies.remove(e)
                 r.lives -= 1

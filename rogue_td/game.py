@@ -96,7 +96,7 @@ class RogueTD(
 
     def new_run(self, mode):
         diff = DIFFICULTIES[self.diff_sel]
-        grid, starts, exits = self.new_map(mode)
+        layout = self.new_map(mode)
         base_coins = {"Easy": 240, "Normal": 180, "Hard": 150}[diff]
         lives = {"Easy": 30, "Normal": 20, "Hard": 15}[diff]
         self.run = RunState(
@@ -105,9 +105,12 @@ class RogueTD(
             difficulty=diff,
             coins=base_coins,
             lives=lives,
-            grid=grid,
-            starts=starts,
-            exits=exits,
+            grid=layout.grid,
+            starts=layout.starts,
+            exits=layout.exits,
+            route_plan=layout.routes,
+            route_policy=layout.policy,
+            map_seed=layout.seed,
         )
         self.selected_tkey = None
         self.ftexts.clear()

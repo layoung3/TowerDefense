@@ -9,6 +9,7 @@ from typing import (
     Tuple,
     Dict,
 )
+from .routing import MapRoute
 from .config import (
     MODE_SINGLE,
     BUILD,
@@ -86,6 +87,8 @@ class Enemy:
     dots: List[PoisonEffect] = field(default_factory=list)
     tag_fast: bool = False
     tag_swarm: bool = False
+    route_id: int | None = None
+    route_index: int = 0
 
 
 @dataclass
@@ -160,3 +163,6 @@ class RunState:
     next_tower_id: int = 1
     next_enemy_id: int = 1
     ranked: bool = True
+    route_plan: List[MapRoute] = field(default_factory=list)
+    route_policy: str = "legacy"
+    map_seed: int | None = None

@@ -43,3 +43,5 @@ CP02C adds qualified portable Windows development builds to GitHub Releases befo
 - Multi-pathing still needs improvement. Keep the full branching/multiple spawn and destination redesign in CP03.
 - Allow tower placement, upgrades and unlocks during active waves. Implement in a follow-up gameplay checkpoint with consistent combat timing, UI and save/load behavior. The later loadout system will replace the in-run unlock requirement as planned.
 - CP02C approved for main integration as the first playable milestone; do not imply that the pathing or during-wave construction changes are already included.
+
+CP03A introduces explicit seeded route networks and a Branching Path layout; see [CP03](CP03.md). Further topology and visual refinement will follow playtest feedback.

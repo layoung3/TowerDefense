@@ -1,13 +1,13 @@
 """Original gameplay constants and presentation defaults."""
 
-VERSION = "Rogue TD v1.6.0"
+VERSION = "Rogue TD v1.7-dev"
 SCREEN_W, SCREEN_H = (1280, 720)
 FPS = 60
 GRID_W, GRID_H = (34, 20)
 MARGIN_X, MARGIN_Y = (24, 24)
 SIDEBAR_W = 320
 SAVE_PATH = "rogue_td_save.json"
-SAVE_SCHEMA = 3
+SAVE_SCHEMA = 4
 LEADERBOARD_PATH = "rogue_td_leaderboards.json"
 COL_BG = (18, 18, 22)
 COL_TEXT = (235, 240, 255)
@@ -27,6 +27,7 @@ COL_PANEL = (22, 24, 30)
 COL_DIM = (0, 0, 0)
 MODE_SINGLE = "Single Path"
 MODE_MULTI = "Multi Entrances"
-ALL_MODES = [MODE_SINGLE, MODE_MULTI]
+MODE_BRANCH = "Branching Path"
+ALL_MODES = [MODE_SINGLE, MODE_MULTI, MODE_BRANCH]
 BUILD, COMBAT = (0, 1)
 DIFFICULTIES = ["Easy", "Normal", "Hard"]

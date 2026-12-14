@@ -12,6 +12,7 @@ from .config import (
     LEADERBOARD_PATH, SAVE_PATH, SAVE_SCHEMA, VERSION,
 )
 from .models import Enemy, PoisonEffect, RunState, SpawnGroup, Tower
+from .routing import MapRoute, validate_routes
 
 
 def _json_value(value):
@@ -89,6 +90,8 @@ def _decode_run(payload):
     data["starts"] = [tuple(point) for point in data["starts"]]
     data["exits"] = [tuple(point) for point in data["exits"]]
     data["relics"] = dict(data["relics"])
+    data["route_plan"] = [MapRoute(tuple(tuple(p) for p in route["points"]), route["weight"])
+                          for route in data.get("route_plan", [])]
     run = RunState(**data)
     if (
         run.mode not in ALL_MODES or run.difficulty not in DIFFICULTIES
@@ -100,6 +103,20 @@ def _decode_run(payload):
         or run.ui_mode not in ("none", "upgrade", "unlock", "recap", "relic")
     ):
         raise ValueError("Invalid run state")
+    if run.route_plan:
+        if type(run.map_seed) is not int:
+            raise ValueError("Invalid map seed")
+        validate_routes(run.grid, run.starts, run.exits, run.route_plan, run.route_policy)
+        for enemy in run.enemies:
+            if type(enemy.route_id) is not int or not 0 <= enemy.route_id < len(run.route_plan):
+                raise ValueError("Invalid enemy route")
+            route = run.route_plan[enemy.route_id].points
+            if (not 0 <= enemy.route_index < len(route) - 1
+                    or route[enemy.route_index] != (enemy.gx, enemy.gy)
+                    or route[-1] != enemy.path_goal):
+                raise ValueError("Invalid saved route progress")
+    elif run.route_policy != "legacy" or any(e.route_id is not None for e in run.enemies):
+        raise ValueError("Missing route network")
     if run.ui_mode == "upgrade":
         position = tuple(run.ui_data.pop("tower_position"))
         tower = next((t for t in run.towers if (t.gx, t.gy) == position), None)
@@ -133,7 +150,7 @@ class PersistenceMixin:
             schema = data["schema"]
             if schema == 2:
                 payload = _migrate_schema_two(data["run"])
-            elif schema == SAVE_SCHEMA:
+            elif schema in (3, SAVE_SCHEMA):
                 payload = data["run"]
             else:
                 raise ValueError("Unsupported save schema")

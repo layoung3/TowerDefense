@@ -86,12 +86,14 @@ class RenderingMixin:
                     pygame.draw.rect(self.screen, COL_PATH, (px, py, T - 1, T - 1))
                 elif cell == 2:
                     pygame.draw.rect(self.screen, COL_PAD, (px, py, T - 1, T - 1))
+        self.draw_route_directions()
         for sx, sy in r.starts:
             px, py = self.grid_to_px(sx, sy)
             pygame.draw.rect(self.screen, COL_START, (px, py, T - 1, T - 1))
         for ex, ey in r.exits:
             px, py = self.grid_to_px(ex, ey)
             pygame.draw.rect(self.screen, COL_EXIT, (px, py, T - 1, T - 1))
+        self.draw_route_labels()
         mx, my = pygame.mouse.get_pos()
         gx = (mx - MARGIN_X) // T
         gy = (my - MARGIN_Y) // T
@@ -129,6 +131,38 @@ class RenderingMixin:
                     preview_rng * T,
                     1,
                 )
+
+    def draw_route_directions(self):
+        """Show each permitted directed edge without drawing duplicate arrows."""
+        edges = {(a, b) for route in self.run.route_plan
+                 for a, b in zip(route.points, route.points[1:])}
+        tile = self.tile_size()
+        for (x, y), (nx, ny) in edges:
+            px, py = self.grid_to_px(x, y)
+            dx, dy = nx - x, ny - y
+            cx, cy = px + tile // 2 + dx * 6, py + tile // 2 + dy * 6
+            pygame.draw.polygon(self.screen, (145, 160, 184), [
+                (cx + dx * 4, cy + dy * 4),
+                (cx - dx * 2 - dy * 3, cy - dy * 2 + dx * 3),
+                (cx - dx * 2 + dy * 3, cy - dy * 2 - dx * 3),
+            ])
+
+    def draw_route_labels(self):
+        run = self.run
+        tile = self.tile_size()
+        for prefix, points in (("S", run.starts), ("G", run.exits)):
+            for i, (x, y) in enumerate(points, 1):
+                px, py = self.grid_to_px(x, y)
+                label = self.font_small.render(f"{prefix}{i}", True, (15, 20, 24))
+                self.screen.blit(label, (px + (tile - label.get_width()) // 2,
+                                         py + (tile - label.get_height()) // 2))
+        if run.route_plan:
+            policy = "Assigned destinations" if run.route_policy == "assigned" else "Weighted destinations"
+            info = f"Seed {run.map_seed} | {len(run.starts)} entrances | {len(run.exits)} goals | {len(run.route_plan)} routes | {policy}"
+        else:
+            info = "Legacy map — original routing"
+        self.screen.blit(self.font_small.render(info, True, COL_TEXT),
+                         (MARGIN_X, MARGIN_Y + GRID_H * tile + 12))
 
     def draw_projectiles(self):
         for p in self.projectiles:
@@ -634,15 +668,13 @@ class RenderingMixin:
         self.screen.blit(
             self.font_big.render(f"Leaderboards — {DIFFICULTIES[self.diff_sel]}", True, COL_TEXT), (cx - 140, 40)
         )
-        for m in ALL_MODES:
-            self.screen.blit(self.font_big.render(m, True, COL_TEXT), (80, cy - 24))
-            board = self.get_board(m, DIFFICULTIES[self.diff_sel])
-            for i, e in enumerate(board[:10]):
-                line = f"{i + 1:2d}. {e['name'][:12]:12s} — Wave {e['score']}"
-                self.screen.blit(
-                    self.font.render(line, True, COL_TEXT), (100, cy + i * 22)
-                )
-            cy += 260
+        for column, mode in enumerate(ALL_MODES):
+            x = 40 + column * 410
+            self.screen.blit(self.font_big.render(mode, True, COL_TEXT), (x, 110))
+            board = self.get_board(mode, DIFFICULTIES[self.diff_sel])
+            for i, entry in enumerate(board[:10]):
+                line = f"{i + 1:2d}. {entry['name'][:12]:12s} — Wave {entry['score']}"
+                self.screen.blit(self.font.render(line, True, COL_TEXT), (x, 150 + i * 26))
         self.screen.blit(
             self.font.render("D: change difficulty | ESC to return", True, COL_TEXT), (40, SCREEN_H - 40)
         )

@@ -21,7 +21,7 @@ class CombatMixin:
             dx = e.gx - t.gx
             dy = e.gy - t.gy
             if dx * dx + dy * dy <= R2:
-                dist_to_exit = self.routes().remaining((e.gx, e.gy), e.path_goal) - e.progress
+                dist_to_exit = self.remaining_route(e)
                 cand.append((e, dist_to_exit))
         if not cand:
             return (None, dmg, rof, spec)

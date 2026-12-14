@@ -22,6 +22,10 @@ python -m rogue_td
 
 Menu: arrow keys, Enter, D for difficulty. Game: 1–7 select towers, left click to build/select, right click to sell, Space starts a wave, U upgrades, R unlocks, T/Y target/priority, F speed, S save, Esc menu. M rerolls before the first wave or tower placement. Launch with `python -m rogue_td --debug` for unranked testing, including the 0 shortcut to wave 50. In leaderboards, D switches difficulty.
 
+## Map layouts (development branch)
+
+Single Path is a winding single route. Branching Path splits one entrance into two alternate lanes that rejoin. Multi Entrances generates multiple entrances, one or two destinations, and alternate lanes; destinations can be assigned per entrance or selected by weighted routes. Arrows show allowed travel directions, S/G labels identify entrances and goals, and the map seed is displayed below the grid. Existing v1.6 saves retain their original layout and routing.
+
 ## Testing and legacy comparison
 
 ```sh
