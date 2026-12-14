@@ -1,0 +1,30 @@
+name: Rogue TD balance comparison
+on:
+  push:
+    branches:
+      - development/rogue-td-overhaul
+    paths:
+      - ".github/workflows/balance-probe.yml"
+      - "tools/balance_probe.py"
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  comparison:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: python -m pip install -r requirements.txt
+      - name: Compare same strategy on v1.9.0 and candidate
+        run: |
+          git worktree add --detach "$RUNNER_TEMP/rogue-baseline" c2eca11294f4d5bced3d9a88b7fa6f8c7ba01790
+          echo "BASELINE v1.9.0"
+          python tools/balance_probe.py --source "$RUNNER_TEMP/rogue-baseline"
+          echo "CANDIDATE"
+          python tools/balance_probe.py --source "$GITHUB_WORKSPACE"
