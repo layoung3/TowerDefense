@@ -31,10 +31,11 @@ class WaveMixin:
             5
             + int(2.25 * math.sqrt(wave))
             + int(0.08 * wave)
+            + int(0.35 * (wave - 1))
             + int(0.60 * math.sqrt(very_late_wave)),
         )
         hp_scale = (
-            1.0 + 0.15 * (wave - 1) + 0.0020 * mid_wave**2 + 0.0060 * late_wave**2
+            1.0 + 0.18 * (wave - 1) + 0.0020 * mid_wave**2 + 0.0060 * late_wave**2
         )
         hp = 14 * hp_scale * diff_mul
         spd = (1.02 + 0.02 * (speed_wave - 1)) * (0.95 + 0.05 * diff_mul)
@@ -57,7 +58,7 @@ class WaveMixin:
         return None
 
     def composition_for_wave(self, wave):
-        """Seeded varied roster; normal enemy budget is unchanged."""
+        """Seeded varied roster with the scaled normal enemy budget."""
         count, hp, spd = self.base_wave_params(wave)
         rng = random.Random(((self.run.map_seed or 0) << 16) ^ wave)
         _, health_mod, speed_mod, _ = self.wave_modifier(wave)
@@ -83,7 +84,7 @@ class WaveMixin:
         boss = self.boss_for_wave(wave)
         if boss:
             spec = ENEMY_TYPES[boss]
-            groups.append(SpawnGroup(boss, 1, hp * spec.hp * 1.8, spd * spec.speed,
+            groups.append(SpawnGroup(boss, 1, hp * spec.hp * 3.2, spd * spec.speed,
                                      spec.armor, boss=True))
         return groups
 
@@ -107,7 +108,9 @@ class WaveMixin:
         gap = rng.uniform(min_gap, max_gap)
         if rng.random() < 0.22:
             gap += rng.uniform(0.35, 1.35)
-        return gap * self.wave_modifier(wave)[3]
+        # Preserve a gentle opening, then increase pressure from simultaneous arrivals.
+        pacing = 1.0 if wave <= 2 else 0.85
+        return gap * pacing * self.wave_modifier(wave)[3]
 
     def start_is_clear(self, start_index, etype=None):
         r = self.run

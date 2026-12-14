@@ -6,6 +6,7 @@ on:
     paths:
       - ".github/workflows/balance-probe.yml"
       - "tools/balance_probe.py"
+      - "rogue_td/waves.py"
   workflow_dispatch:
 permissions:
   contents: read
