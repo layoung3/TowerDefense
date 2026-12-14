@@ -865,6 +865,9 @@ class GameTests(unittest.TestCase):
         run = self.support_run()
         arrow, mint, beacon, ballista = run.towers
         self.assertEqual(len(run.towers), 4)
+        self.assertFalse(self.game.save_loadout(["mint", "beacon"]))
+        with self.assertRaises(ValueError):
+            self.game.new_run("Single Path", ["mint", "beacon"])
         self.game.open_loadout(False)
         self.game.draw_loadout()
         self.game.state = "game"

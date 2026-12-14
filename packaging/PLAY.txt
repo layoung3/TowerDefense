@@ -51,3 +51,6 @@ buffs offensive towers within range (strongest aura only). Ballista:
 armor penetration. Buy new towers from the collection using boss tokens.
 Every purchase of the same tower increases its next price by 20% of base
 cost; selling does not reset the price. Support towers have unique U upgrades.
+
+Include at least one attacking tower in your loadout. Copy your existing
+rogue_td_profile.json into this preview folder to retain permanent unlocks.

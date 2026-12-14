@@ -47,3 +47,5 @@ From New Game, choose up to four unlocked towers, with all four slots available 
 ## CP06 development preview
 
 Mint earns gold from nearby final kills and completed waves; Beacon buffs nearby offensive towers; Ballista penetrates armor. Each purchase of a tower type raises the next price by 20% of its base cost. Sell refunds are 60% of the amount actually paid. Normal enemy and boss scaling has increased, while baseline income has been reduced. See [CP06](docs/CP06.md) for details. Four loadout slots remain available. Existing profiles are compatible; older saves migrate known tower purchases and retain their current enemies.
+
+Loadouts must include at least one attacking tower; Mint and Beacon can fill other slots.

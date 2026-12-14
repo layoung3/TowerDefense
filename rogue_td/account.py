@@ -3,6 +3,7 @@
 from copy import deepcopy
 from dataclasses import asdict, dataclass, field
 from .persistence import _read_json, _write_json
+from .tower_catalog import TOWER_SPECS
 
 PROFILE_PATH = "rogue_td_profile.json"
 LOADOUT_LIMIT = 4
@@ -21,6 +22,13 @@ class AccountProfile:
     boss_claims: dict[str, list[int]] = field(default_factory=dict)
 
 
+def valid_loadout(keys, unlocked):
+    return (isinstance(keys, list) and 1 <= len(keys) <= LOADOUT_LIMIT
+            and len(set(keys)) == len(keys) and set(keys).issubset(unlocked)
+            and all(key in TOWER_SPECS for key in keys)
+            and any(TOWER_SPECS[key].role == "attack" for key in keys))
+
+
 def validate_profile(profile):
     if type(profile.currency) is not int or profile.currency < 0:
         raise ValueError("Invalid boss currency")
@@ -29,10 +37,7 @@ def validate_profile(profile):
             or not set(STARTER_TOWERS).issubset(profile.unlocked)
             or not set(profile.unlocked).issubset(TOWER_COSTS)):
         raise ValueError("Invalid unlocked towers")
-    if (not isinstance(profile.loadout, list)
-            or not 1 <= len(profile.loadout) <= LOADOUT_LIMIT
-            or len(set(profile.loadout)) != len(profile.loadout)
-            or not set(profile.loadout).issubset(profile.unlocked)):
+    if not valid_loadout(profile.loadout, profile.unlocked):
         raise ValueError("Invalid loadout")
     if not isinstance(profile.boss_claims, dict):
         raise ValueError("Invalid boss claims")

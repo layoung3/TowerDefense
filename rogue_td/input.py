@@ -2,7 +2,7 @@
 
 import pygame
 from .tower_menu import menu_options, menu_layout
-from .account import LOADOUT_LIMIT
+from .account import LOADOUT_LIMIT, valid_loadout
 from .tower_catalog import LEGACY_TOWERS
 from .config import (
     SCREEN_W,
@@ -66,8 +66,8 @@ class InputMixin:
             if ev.key == pygame.K_ESCAPE:
                 self.state = "menu"
             elif ev.key == pygame.K_RETURN:
-                if not self.loadout_draft:
-                    self.loadout_status = "Select at least one tower."
+                if not valid_loadout(self.loadout_draft, self.profile.unlocked):
+                    self.loadout_status = "Select at least one unlocked attacking tower."
                     return
                 if self.profile_read_only:
                     if self.loadout_start_new:

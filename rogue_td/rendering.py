@@ -620,7 +620,7 @@ class RenderingMixin:
         self.screen.blit(self.font_big.render(title, True, COL_TEXT), (140, 26))
         status = f"Boss tokens: {self.profile.currency}   |   Equipped: {len(self.loadout_draft)}/{LOADOUT_LIMIT} | All slots unlocked"
         self.screen.blit(self.font.render(status, True, (245, 210, 130)), (140, 67))
-        self.screen.blit(self.font_small.render("Click tower / press 1–9, 0 to toggle. Click unlock / Shift+number to buy.", True, COL_TEXT), (140, 100))
+        self.screen.blit(self.font_small.render("Click or 1–9, 0 to equip | Shift+number to buy | At least one attacker", True, COL_TEXT), (140, 100))
         for i, (key, rect, buy) in enumerate(self.loadout_rows(), 1):
             spec = self.specs[key]
             owned = key in self.profile.unlocked

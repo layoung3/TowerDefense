@@ -22,7 +22,7 @@ from .models import (
 )
 
 
-from .account import AccountMixin, LOADOUT_LIMIT
+from .account import AccountMixin, valid_loadout
 from .tower_catalog import TOWER_SPECS, TOWER_SHORT
 from .maps import MapMixin
 from .persistence import PersistenceMixin
@@ -83,8 +83,7 @@ class RogueTD(
 
     def new_run(self, mode, loadout=None):
         keys = list(self.profile.loadout if loadout is None else loadout)
-        if (not 1 <= len(keys) <= LOADOUT_LIMIT or len(set(keys)) != len(keys)
-                or not set(keys).issubset(self.profile.unlocked)):
+        if not valid_loadout(keys, self.profile.unlocked):
             raise ValueError("Invalid run loadout")
         diff = DIFFICULTIES[self.diff_sel]
         layout = self.new_map(mode)
