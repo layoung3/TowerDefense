@@ -52,7 +52,8 @@ jobs:
           if ($checkpoint -notmatch '^cp[0-9]{2}[a-z]?$') { throw "Invalid checkpoint" }
           $short = $env:GITHUB_SHA.Substring(0,7)
           $version = (Get-Content packaging/version.txt -Raw).Trim()
-          if ($version -notmatch '^v[0-9]+\.[0-9]+\.[0-9]+
+          if ($version -notmatch '^v[0-9]+\.[0-9]+\.[0-9]+$') { throw "Invalid release version" }
+          $tag = if ($env:GITHUB_REF -eq "refs/heads/main") { $version } else { "dev-$checkpoint-$short" }
           $artifact = "RogueTD-$tag-Windows-x64"
           $folder = ".package-build/package"
           New-Item -ItemType Directory -Force "$folder/third-party-licenses", ".package-build/upload" | Out-Null
@@ -139,106 +140,14 @@ jobs:
             flags=(--prerelease --latest=false)
           fi
           cat > release-notes.txt <<EOF
-          $channel (CP02C).
+          $channel.
 
           Download the Windows x64 ZIP below, extract it to a writable folder, then double-click RogueTD.exe. No Python installation is required. The executable is unsigned.
-
-          Includes the modular game, repaired saves and timing, combat and targeting fixes, route caching, and separate leaderboards. Known limitation: multi-path generation still needs the planned CP03 redesign. Placing, upgrading and unlocking towers during waves is planned, not included in this milestone.
 
           Source commit: $GITHUB_SHA
 
           Qualification: Windows gameplay tests, PyInstaller build, extracted executable first-wave/save/load smoke test, normal launch check, and SHA-256 verification passed.
 
-          The separate checksum file can be used to verify the ZIP.
+          The separate checksum file can be used to verify the ZIP. See the repository roadmap and checkpoint notes for changes and known limitations.
           EOF
           gh release create "$TAG" "release/$ARTIFACT.zip" "release/$ARTIFACT.sha256" --target "$GITHUB_SHA" --title "$title" --notes-file release-notes.txt "${flags[@]}"
-) { throw "Invalid release version" }
-          $tag = if ($env:GITHUB_REF -eq "refs/heads/main") { $version } else { "dev-$checkpoint-$short" }
-          $artifact = "RogueTD-$tag-Windows-x64"
-          $folder = ".package-build/package"
-          New-Item -ItemType Directory -Force "$folder/third-party-licenses", ".package-build/upload" | Out-Null
-          Copy-Item .package-build/dist/RogueTD.exe, LICENSE, packaging/PLAY.txt, packaging/THIRD-PARTY.txt $folder
-          @("Rogue TD development preview", "Checkpoint: $checkpoint", "Commit: $env:GITHUB_SHA", "Architecture: Windows x64", "Python: 3.12", "Pygame: 2.6.1", "PyInstaller: 6.11.1") | Set-Content "$folder/BUILD-INFO.txt" -Encoding utf8
-          python packaging/collect_licenses.py "$folder/third-party-licenses"
-          if ($LASTEXITCODE -ne 0) { throw "License collection failed" }
-          $zip = ".package-build/upload/$artifact.zip"
-          Compress-Archive -Path "$folder/*" -DestinationPath $zip -CompressionLevel Optimal
-          $hash = (Get-FileHash $zip -Algorithm SHA256).Hash.ToLowerInvariant()
-          "$hash  $artifact.zip" | Set-Content ".package-build/upload/$artifact.sha256" -Encoding ascii
-          Expand-Archive -Path $zip -DestinationPath .package-build/extracted
-          "tag=$tag" >> $env:GITHUB_OUTPUT
-          "artifact=$artifact" >> $env:GITHUB_OUTPUT
-      - name: Verify extracted executable
-        shell: pwsh
-        run: |
-          $exe = (Resolve-Path .package-build/extracted/RogueTD.exe).Path
-          $receipt = Join-Path (Resolve-Path .package-build).Path "smoke-receipt.json"
-          $process = Start-Process -FilePath $exe -ArgumentList @('--smoke-test', ('"' + $receipt + '"')) -PassThru
-          if (!$process.WaitForExit(120000)) { $process.Kill(); throw "Packaged smoke test timed out" }
-          if ($process.ExitCode -ne 0 -or !(Test-Path $receipt)) { throw "Packaged smoke test failed: $($process.ExitCode)" }
-          $result = Get-Content $receipt -Raw | ConvertFrom-Json
-          if (!$result.frozen -or $result.wave_completed -ne 1 -or !$result.save_restored -or !$result.clean_exit) { throw "Invalid smoke receipt" }
-          Get-Content $receipt
-          # Also launch normally, without the smoke flag, from a different directory.
-          $normal = Start-Process -FilePath $exe -WorkingDirectory (Resolve-Path .package-build).Path -PassThru
-          try {
-            Start-Sleep -Seconds 8
-            $normal.Refresh()
-            if ($normal.HasExited) { throw "Normal executable launch exited early: $($normal.ExitCode)" }
-          } finally {
-            if (!$normal.HasExited) { Stop-Process -Id $normal.Id -Force }
-          }
-          if (Test-Path .package-build/extracted/rogue_td_save.json) { throw "Smoke wrote player data" }
-      - name: Upload qualified package
-        uses: actions/upload-artifact@v4
-        with:
-          name: ${{ steps.package.outputs.artifact }}
-          path: .package-build/upload/*
-          if-no-files-found: error
-          retention-days: 30
-      - name: Upload smoke receipt
-        uses: actions/upload-artifact@v4
-        with:
-          name: ${{ steps.package.outputs.artifact }}-qualification
-          path: .package-build/smoke-receipt.json
-          if-no-files-found: error
-          retention-days: 30
-
-  publish:
-    needs: build
-    if: github.ref == 'refs/heads/development/rogue-td-overhaul'
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    permissions:
-      contents: write
-    env:
-      GH_TOKEN: ${{ github.token }}
-      GH_REPO: ${{ github.repository }}
-      TAG: ${{ needs.build.outputs.tag }}
-      ARTIFACT: ${{ needs.build.outputs.artifact }}
-    steps:
-      - uses: actions/download-artifact@v4
-        with:
-          name: ${{ needs.build.outputs.artifact }}
-          path: release
-      - name: Verify checksum and publish public prerelease
-        shell: bash
-        run: |
-          set -euo pipefail
-          (cd release && sha256sum -c "$ARTIFACT.sha256")
-          if gh release view "$TAG" >/dev/null 2>&1; then
-            echo "Release already exists; refusing to replace qualified assets."
-            exit 1
-          fi
-          cat > release-notes.txt <<EOF
-          Windows x64 development preview of Rogue TD.
-
-          Download the ZIP below, extract it to a writable folder, then double-click RogueTD.exe. No Python installation is required. This executable is unsigned; it is not the stable main-branch release.
-
-          Source commit: $GITHUB_SHA
-
-          Qualification: Windows gameplay tests, PyInstaller build, extracted executable first-wave/save/load smoke test, normal launch check, and SHA-256 verification passed. Manual visual playtesting is still required.
-
-          The separate checksum file can be used to verify the ZIP.
-          EOF
-          gh release create "$TAG" "release/$ARTIFACT.zip" "release/$ARTIFACT.sha256" --target "$GITHUB_SHA" --title "Rogue TD $TAG — Windows preview" --notes-file release-notes.txt --prerelease --latest=false
