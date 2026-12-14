@@ -37,3 +37,9 @@ Keep the existing game features as a foundation. Build on the development branch
 Preserve a known-good baseline, test each checkpoint, review playable builds, then merge approved milestones into main. CP00/CP01 intentionally do not fix existing gameplay bugs. No automatic merge or main updates.
 
 CP02C adds qualified portable Windows development builds to GitHub Releases before CP03. Advance packaging at playable milestones.
+
+### Owner playtest feedback — CP02C
+
+- Multi-pathing still needs improvement. Keep the full branching/multiple spawn and destination redesign in CP03.
+- Allow tower placement, upgrades and unlocks during active waves. Implement in a follow-up gameplay checkpoint with consistent combat timing, UI and save/load behavior. The later loadout system will replace the in-run unlock requirement as planned.
+- CP02C approved for main integration as the first playable milestone; do not imply that the pathing or during-wave construction changes are already included.

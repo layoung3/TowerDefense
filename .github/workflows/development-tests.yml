@@ -3,6 +3,7 @@ on:
   push:
     branches:
       - development/rogue-td-overhaul
+      - main
   workflow_dispatch:
 permissions:
   contents: read

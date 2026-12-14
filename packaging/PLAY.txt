@@ -1,10 +1,10 @@
-ROGUE TD — WINDOWS DEVELOPMENT BUILD
+ROGUE TD — WINDOWS PORTABLE BUILD
 
 1. Extract the entire ZIP into a folder you can write to.
 2. Double-click RogueTD.exe. No Python installation is required.
 3. Keep the extracted folder if you want to retain saves and local scores.
 
-This is a development preview, not a stable release. Windows may display a
+See BUILD-INFO.txt and the GitHub release for the version and release channel. Windows may display a
 SmartScreen warning because the executable is not digitally signed.
 Only download from the official repository:
 https://github.com/layoung3/TowerDefense/releases

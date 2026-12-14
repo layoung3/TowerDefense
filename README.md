@@ -2,11 +2,11 @@
 
 A Python/Pygame tower defense and roguelike game. The original v1.5.9 includes random maps, seven towers, tower upgrades and experience, relics, three difficulty settings, wave previews and local leaderboards.
 
-## Play on Windows (development preview)
+## Play on Windows
 
-Visit [GitHub Releases](https://github.com/layoung3/TowerDefense/releases) and choose the newest **development prerelease**. Download its Windows x64 ZIP, extract it to a writable folder and double-click `RogueTD.exe`. No Python or installation wizard is required. The executable is unsigned; saves and scores stay in the extracted folder. Do not use the historical executable under `build/RogueTD/` for the updated game.
+Visit [GitHub Releases](https://github.com/layoung3/TowerDefense/releases) and choose the latest stable release (or a labeled development prerelease for testing). Download its Windows x64 ZIP, extract it to a writable folder and double-click `RogueTD.exe`. No Python or installation wizard is required. The executable is unsigned; saves and scores stay in the extracted folder. Do not use the historical executable under `build/RogueTD/` for the updated game.
 
-Each qualified checkpoint package has a source-specific tag, build information, and SHA-256 checksum. See [Windows packaging](docs/PACKAGING.md).
+Each qualified package has a release tag, exact source commit in the build information, and SHA-256 checksum. The current playable milestone retains the existing pathing limitations; branching paths and construction during combat are planned. See [Windows packaging](docs/PACKAGING.md).
 
 ## Run the modular development version from source
 
