@@ -256,7 +256,7 @@ class GameTests(unittest.TestCase):
         # Recreate the CP02A save shape, which lacked source IDs and ranking.
         data["schema"] = 2
         old = data["run"]
-        for key in ("ranked", "next_tower_id", "next_enemy_id", "route_plan", "route_policy", "map_seed", "show_arrows", "spawn_lanes", "fallen_skeletons"):
+        for key in ("ranked", "next_tower_id", "next_enemy_id", "route_plan", "route_policy", "map_seed", "show_arrows", "spawn_lanes", "fallen_skeletons", "run_id", "legacy_loadout", "loadout"):
             old.pop(key)
         for t in old["towers"]:
             t.pop("id")
@@ -275,6 +275,11 @@ class GameTests(unittest.TestCase):
         self.assertTrue(restored.run.legacy_loadout)
         self.assertEqual(restored.run.coins, run.coins)
         self.assertEqual(restored.run.enemies[0].dots[0].tower_id, 0)
+        restored.run.coins = 1000
+        restored.open_unlocks()
+        restored.apply_unlock_choice(0)
+        self.assertTrue(restored.run.unlocked["frost"])
+        self.assertEqual(restored.profile.currency, 0)
         self.assertTrue(restored.save_run())
         self.assertEqual(json.loads(Path(SAVE_PATH).read_text())["schema"], 7)
 
@@ -517,6 +522,8 @@ class GameTests(unittest.TestCase):
         old.pop("spawn_lanes")
         old.pop("show_arrows")
         old.pop("fallen_skeletons")
+        for field in ("run_id", "legacy_loadout", "loadout"):
+            old.pop(field)
         for enemy in old["enemies"]:
             for field in ("barrier", "barrier_max", "ability_ready_at", "summons_left", "revives_left", "revive_at"):
                 enemy.pop(field)

@@ -16,6 +16,7 @@ def smoke_test(receipt):
     import pygame
     from rogue_td.config import VERSION
     from rogue_td.game import RogueTD
+    from rogue_td.models import SpawnGroup
 
     receipt = Path(receipt).resolve()
     previous = Path.cwd()
@@ -24,6 +25,8 @@ def smoke_test(receipt):
         try:
             game = RogueTD()
             game.draw_menu()
+            game.open_loadout(True)
+            game.draw_loadout()
             game.new_run("Single Path")
             game.selected_tkey = "arrow"
             x, y = next(
@@ -44,6 +47,18 @@ def smoke_test(receipt):
             restored = RogueTD()
             if restored.run is None or restored.run.wave != 2:
                 raise RuntimeError("Packaged load failed")
+            # Verify permanent progression inside the actual frozen application.
+            restored.run.wave = 5
+            restored.spawn_enemy(0, SpawnGroup("iron_warden", 1, 10, 0, boss=True))
+            tower = restored.run.towers[0]
+            restored.deal_damage(tower, restored.run.enemies[0], 100, restored.specs[tower.tkey])
+            if restored.profile.currency != 1 or not restored.purchase_tower("frost"):
+                raise RuntimeError("Packaged boss reward or unlock failed")
+            if not restored.save_loadout(["arrow", "frost"]):
+                raise RuntimeError("Packaged loadout save failed")
+            profile_check = RogueTD()
+            if profile_check.profile.loadout != ["arrow", "frost"] or "frost" not in profile_check.profile.unlocked:
+                raise RuntimeError("Packaged profile restore failed")
             restored.continue_run()
             pygame.event.clear()
             pygame.event.post(pygame.event.Event(pygame.QUIT))
@@ -53,6 +68,7 @@ def smoke_test(receipt):
                 "frozen": bool(getattr(sys, "frozen", False)),
                 "wave_completed": 1,
                 "save_restored": True,
+                "profile_restored": True,
                 "clean_exit": not restored.running,
             }
         finally:
