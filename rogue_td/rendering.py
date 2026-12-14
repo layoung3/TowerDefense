@@ -100,7 +100,8 @@ class RenderingMixin:
         mx, my = pygame.mouse.get_pos()
         gx = (mx - MARGIN_X) // T
         gy = (my - MARGIN_Y) // T
-        if 0 <= gx < GRID_W and 0 <= gy < GRID_H and (r.ui_mode == "none"):
+        if (self.selected_tkey and r.unlocked.get(self.selected_tkey, False)
+                and 0 <= gx < GRID_W and 0 <= gy < GRID_H and r.ui_mode == "none"):
             px, py = self.grid_to_px(gx, gy)
             has = any((t.gx == gx and t.gy == gy for t in r.towers))
             if has:
@@ -320,190 +321,99 @@ class RenderingMixin:
             surf = self.font_small.render(ft.text, True, ft.color)
             self.screen.blit(surf, (ft.x - surf.get_width() // 2, ft.y))
 
+    def scroll_sidebar(self, delta):
+        self.sidebar_scroll = max(0, min(self.sidebar_scroll_max, self.sidebar_scroll + delta))
+
+    def sidebar_rows(self):
+        """Measure each wrapped line once; the viewport can scroll all content."""
+        run = self.run
+        rows = []
+        def add(text, font=None, color=COL_TEXT, gap=3):
+            font = font or self.font_small
+            for line in self._wrap(text, font, SIDEBAR_W - 36):
+                rows.append((font.render(line, True, color), gap))
+        add(VERSION, self.font_big, gap=8)
+        add(f"{run.mode} | {run.difficulty}")
+        add(f"Wave {run.wave} | Lives {run.lives}", self.font)
+        add(f"Coins {run.coins} | Score {run.score}", self.font)
+        add(f"{'BUILD' if run.phase == BUILD else 'COMBAT'} | {'2x' if run.fast else '1x'}", gap=8)
+        if self._last_log:
+            add(self._last_log, color=(176, 205, 240), gap=6)
+        if not run.ranked:
+            add("Unranked run")
+        add("Controls", self.font, gap=5)
+        add("1–7 select | U upgrade | T targeting | Y priority | R unlock")
+        add("Space start | RMB sell | F speed | A arrows | I wave info")
+        add("M reroll | S save | Esc cancel/menu | Wheel / PgUp / PgDn scroll", gap=8)
+        if self.debug:
+            add("0: test wave 50")
+        add("Towers", self.font_big, gap=6)
+        for i, (key, spec) in enumerate(self.specs.items(), 1):
+            locked = not run.unlocked.get(key, False)
+            label = f"[{i}] {spec.name} ${spec.base_cost}" + (" (LOCKED)" if locked else "")
+            if self.selected_tkey == key:
+                label = "> " + label
+            add(label, color=(150, 150, 160) if locked else COL_TEXT)
+        selected = next((t for t in run.towers if t.selected), None)
+        if self.selected_tkey and run.ui_mode == "none" and selected is None:
+            spec = self.specs[self.selected_tkey]
+            add("Build Preview", self.font_big, gap=6)
+            add(f"{spec.name} — Cost {spec.base_cost}")
+            add(f"Damage: {spec.dmg * (1 + run.relics.get('global_dmg', 0)):.1f}")
+            add(f"Rate: {spec.rof * (1 + run.relics.get('global_rof', 0)):.2f}/s | Range: {spec.rng + int(run.relics.get('global_rng', 0))}")
+            if spec.splash:
+                add(f"Splash: {spec.splash}")
+            if spec.slow:
+                add(f"Slow: {min(0.9, spec.slow + run.relics.get('frost_slow', 0)):.0%}")
+            add("Esc cancels placement.", gap=8)
+        if selected:
+            spec = self.specs[selected.tkey]
+            damage, rate, reach = self.calc_stats(selected)
+            add("Selected tower", self.font_big, gap=6)
+            add(f"{spec.name} #{selected.label_idx} | Level {selected.level}")
+            add(f"Targeting: {selected.target_mode}")
+            add(f"Priority: {selected.prio}")
+            add(f"Damage {damage:.1f} | Rate {rate:.2f}/s")
+            add(f"Range {reach} | Kills {selected.kills}")
+            add(f"Lifetime damage {selected.dmg_done:.0f}")
+            add(f"Shots {selected.shots} | Hits {selected.hits}")
+            if selected.tkey == "poison":
+                add(f"Poison potency {selected.poison_bonus:g}")
+            if selected.tkey == "chain":
+                add(f"Extra bounces {selected.chain_bounces}")
+            if selected.tkey == "sniper":
+                add(f"Bonus crit chance {selected.crit_chance:.0%}")
+            add(f"Upgrade cost: {self.upgrade_cost(selected)}", gap=8)
+        if run.phase == BUILD and run.ui_mode == "none":
+            add("Next Wave Preview", self.font_big, gap=6)
+            lines, _ = self.preview_text_for_wave(run.wave)
+            for line in lines:
+                add(line)
+        return rows
+
     def draw_sidebar(self):
         r = self.run
-        pygame.draw.rect(
-            self.screen, COL_UI, (SCREEN_W - SIDEBAR_W, 0, SIDEBAR_W, SCREEN_H)
-        )
-        x = SCREEN_W - SIDEBAR_W + 12
-        y = 12
-        wrap = SIDEBAR_W - 24
-        self.screen.blit(self.font_big.render(VERSION, True, COL_TEXT), (x, y))
-        y += 34
-        self.screen.blit(self.font.render(f"Mode: {r.mode}", True, COL_TEXT), (x, y))
-        y += 22
-        self.screen.blit(
-            self.font.render(f"Difficulty: {r.difficulty}", True, COL_TEXT), (x, y)
-        )
-        y += 22
-        self.screen.blit(self.font.render(f"Wave: {r.wave}", True, COL_TEXT), (x, y))
-        y += 22
-        self.screen.blit(self.font.render(f"Lives: {r.lives}", True, COL_TEXT), (x, y))
-        y += 22
-        self.screen.blit(self.font.render(f"Coins: {r.coins}", True, COL_TEXT), (x, y))
-        y += 22
-        self.screen.blit(self.font.render(f"Score: {r.score}", True, COL_TEXT), (x, y))
-        y += 26
-        ph = "BUILD" if r.phase == BUILD else "COMBAT"
-        self.screen.blit(self.font.render(f"Phase: {ph}", True, COL_TEXT), (x, y))
-        y += 22
-        self.screen.blit(
-            self.font.render(f'Game Speed: {"2x" if r.fast else "1x"}', True, COL_TEXT),
-            (x, y),
-        )
-        y += 26
-        if self._last_log:
-            for line in self._wrap(self._last_log, self.font_small, wrap):
-                self.screen.blit(self.font_small.render(line, True, COL_TEXT), (x, y))
-                y += 18
-            y += 6
-        controls = "1-7 select | T targeting | Y priority | U upgrade | R unlock | M reroll map | SPACE start | RMB sell | F toggle 2x | A arrows | I wave info | S save | ESC menu"
-        if self.debug:
-            controls += " | 0 test wave 50"
-        if not r.ranked:
-            controls += " | Unranked run"
-        for line in self._wrap(controls, self.font_small, wrap):
-            self.screen.blit(self.font_small.render(line, True, COL_TEXT), (x, y))
-            y += 18
-        y += 6
-        self.screen.blit(self.font_big.render("Towers", True, COL_TEXT), (x, y))
-        y += 28
-        order = ["arrow", "cannon", "frost", "storm", "poison", "chain", "sniper"]
-        for i, k in enumerate(order, start=1):
-            spec = self.specs[k]
-            locked = not r.unlocked.get(k, False)
-            label = f"[{i}] {spec.name} ${spec.base_cost}" + (
-                " (LOCKED)" if locked else ""
-            )
-            col = (160, 160, 160) if locked else COL_TEXT
-            if self.selected_tkey == k:
-                label = "> " + label
-            self.screen.blit(self.font_small.render(label, True, col), (x, y))
-            y += 18
-        sel = next((t for t in r.towers if t.selected), None)
-        if self.selected_tkey and r.ui_mode == "none" and (sel is None):
-            y += 10
-            spec = self.specs[self.selected_tkey]
-            rel = r.relics
-            dmg = spec.dmg * (1.0 + rel.get("global_dmg", 0.0))
-            rof = spec.rof * (1.0 + rel.get("global_rof", 0.0))
-            rng = spec.rng + int(rel.get("global_rng", 0.0))
-            traits = []
-            if spec.splash > 0:
-                traits.append(f"Splash {spec.splash}")
-            if spec.slow > 0:
-                traits.append(f"Slow {round(min(0.9, spec.slow + rel.get('frost_slow', 0.0)) * 100)}%")
-            if spec.key == "poison":
-                traits.append("Damage over time")
-            if spec.key == "chain":
-                traits.append("Bounces")
-            if spec.key == "sniper":
-                traits.append("Boss killer")
-            self.screen.blit(
-                self.font_big.render("Build Preview", True, COL_TEXT), (x, y)
-            )
-            y += 28
-            self.screen.blit(
-                self.font_small.render(
-                    f"{spec.name} — Cost {spec.base_cost}", True, COL_TEXT
-                ),
-                (x, y),
-            )
-            y += 18
-            self.screen.blit(
-                self.font_small.render(
-                    f"Damage: {dmg:.1f}  ROF: {rof:.2f}/s  Range: {rng}", True, COL_TEXT
-                ),
-                (x, y),
-            )
-            y += 18
-            if traits:
-                self.screen.blit(
-                    self.font_small.render(
-                        "Traits: " + ", ".join(traits), True, COL_TEXT
-                    ),
-                    (x, y),
-                )
-                y += 18
-        if sel:
-            y += 10
-            spec = self.specs[sel.tkey]
-            dmg, rof, rng = self.calc_stats(sel)
-            self.screen.blit(self.font_big.render("Selected", True, COL_TEXT), (x, y))
-            y += 28
-            self.screen.blit(
-                self.font_small.render(
-                    f"{spec.name} #{sel.label_idx}  Lv{sel.level}", True, COL_TEXT
-                ),
-                (x, y),
-            )
-            y += 18
-            for line in (f"Targeting: {sel.target_mode}", f"Priority: {sel.prio}"):
-                self.screen.blit(self.font_small.render(line, True, COL_TEXT), (x, y))
-                y += 18
-            self.screen.blit(
-                self.font_small.render(
-                    f"Damage: {dmg:.1f}  ROF: {rof:.2f}/s", True, COL_TEXT
-                ),
-                (x, y),
-            )
-            y += 18
-            self.screen.blit(
-                self.font_small.render(
-                    f"Range: {rng}  Lifetime DMG: {sel.dmg_done:.0f} | Shots: {sel.shots} | Hits: {sel.hits}",
-                    True,
-                    COL_TEXT,
-                ),
-                (x, y),
-            )
-            y += 18
-            if sel.tkey == "poison":
-                self.screen.blit(
-                    self.font_small.render(
-                        f"Poison Potency: {sel.poison_bonus:.0f}", True, COL_TEXT
-                    ),
-                    (x, y),
-                )
-                y += 18
-            if sel.tkey == "chain":
-                self.screen.blit(
-                    self.font_small.render(
-                        f"Extra Bounces: {sel.chain_bounces}", True, COL_TEXT
-                    ),
-                    (x, y),
-                )
-                y += 18
-            if sel.tkey == "sniper":
-                self.screen.blit(
-                    self.font_small.render(
-                        f"Crit Chance: {int(sel.crit_chance * 100)}%", True, COL_TEXT
-                    ),
-                    (x, y),
-                )
-                y += 18
-            base_cost = self.upgrade_cost(sel)
-            self.screen.blit(
-                self.font_small.render(f"Upgrade Cost: {base_cost}", True, COL_TEXT),
-                (x, y),
-            )
-            y += 18
-            self.screen.blit(
-                self.font_small.render(
-                    "U: Upgrade | T: targeting | Y: priority", True, COL_TEXT
-                ),
-                (x, y),
-            )
-            y += 18
-        if r.phase == BUILD and r.ui_mode == "none":
-            y += 10
-            self.screen.blit(
-                self.font_big.render("Next Wave Preview", True, COL_TEXT), (x, y)
-            )
-            y += 28
-            lines, _ = self.preview_text_for_wave(r.wave)
-            for line in lines:
-                self.screen.blit(self.font_small.render(line, True, COL_TEXT), (x, y))
-                y += 18
+        x = SCREEN_W - SIDEBAR_W
+        viewport = pygame.Rect(x, 0, SIDEBAR_W, SCREEN_H)
+        pygame.draw.rect(self.screen, COL_UI, viewport)
+        rows = self.sidebar_rows()
+        content_height = 24 + sum(surface.get_height() + gap for surface, gap in rows)
+        self.sidebar_scroll_max = max(0, content_height - SCREEN_H)
+        self.scroll_sidebar(0)
+        # Clip the right panel only; modal overlays and the map stay independent.
+        old_clip = self.screen.get_clip()
+        self.screen.set_clip(viewport)
+        y = 12 - self.sidebar_scroll
+        for surface, gap in rows:
+            self.screen.blit(surface, (x + 12, y))
+            y += surface.get_height() + gap
+        self.screen.set_clip(old_clip)
+        if self.sidebar_scroll_max:
+            track = pygame.Rect(SCREEN_W - 8, 4, 5, SCREEN_H - 8)
+            pygame.draw.rect(self.screen, (43, 51, 64), track, border_radius=2)
+            height = max(24, int(track.height * SCREEN_H / content_height))
+            top = track.y + round((track.height - height) * self.sidebar_scroll / self.sidebar_scroll_max)
+            pygame.draw.rect(self.screen, (132, 154, 183), (track.x, top, track.width, height), border_radius=2)
         if r.ui_mode == "unlock":
             self.dim_background(160)
             panel_w, panel_h = (580, 260)

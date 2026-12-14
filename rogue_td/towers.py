@@ -23,6 +23,7 @@ class TowerMixin:
         for t in r.towers:
             if t.gx == gx and t.gy == gy:
                 t.selected = True
+                self.selected_tkey = None
                 self.log(f"Selected {self.specs[t.tkey].name}")
                 return
         if r.grid[gy][gx] != 2:

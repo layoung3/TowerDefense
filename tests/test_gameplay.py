@@ -608,3 +608,29 @@ class GameTests(unittest.TestCase):
         self.assertFalse(run.enemies)
         restored.tick_enemies(0.1)
         self.assertGreater(run.wave_clear_at, run.sim_time)
+
+    def test_sidebar_scroll_and_placement_cancel(self):
+        run = self.new_run()
+        run.wave = 50
+        tower = self.place_arrow()
+        self.game.place_tower(tower.gx, tower.gy)
+        self.game.draw_game()
+        self.assertGreater(self.game.sidebar_scroll_max, 0)
+        self.game.handle_game_event(pygame.event.Event(pygame.KEYDOWN, key=pygame.K_PAGEDOWN))
+        self.assertGreater(self.game.sidebar_scroll, 0)
+        self.game.scroll_sidebar(100000)
+        self.assertEqual(self.game.sidebar_scroll, self.game.sidebar_scroll_max)
+        with patch("pygame.mouse.get_pos", return_value=(1270, 300)):
+            self.game.handle_game_event(pygame.event.Event(pygame.MOUSEWHEEL, y=1))
+        self.assertLess(self.game.sidebar_scroll, self.game.sidebar_scroll_max)
+        self.game.handle_game_event(pygame.event.Event(pygame.KEYDOWN, key=pygame.K_1))
+        self.assertEqual(self.game.selected_tkey, "arrow")
+        self.assertFalse(tower.selected)
+        self.game.handle_game_event(pygame.event.Event(pygame.KEYDOWN, key=pygame.K_ESCAPE))
+        self.assertIsNone(self.game.selected_tkey)
+        self.assertEqual(self.game.state, "game")
+        with patch("pygame.mouse.get_pos", return_value=(100, 100)), patch("pygame.draw.circle") as circle:
+            self.game.draw_grid()
+            circle.assert_not_called()
+        self.game.handle_game_event(pygame.event.Event(pygame.KEYDOWN, key=pygame.K_ESCAPE))
+        self.assertEqual(self.game.state, "menu")

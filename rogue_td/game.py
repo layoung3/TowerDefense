@@ -65,6 +65,8 @@ class RogueTD(
         self.mode_sel = 0
         self.diff_sel = 1
         self.selected_tkey = None
+        self.sidebar_scroll = 0
+        self.sidebar_scroll_max = 0
         self._last_log = ""
         self.ftexts: List[FloatingText] = []
         self.projectiles: List[Projectile] = []
@@ -113,6 +115,7 @@ class RogueTD(
             map_seed=layout.seed,
         )
         self.selected_tkey = None
+        self.sidebar_scroll = 0
         self.ftexts.clear()
         self.projectiles.clear()
         self.state = "game"

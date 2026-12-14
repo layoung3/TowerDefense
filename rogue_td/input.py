@@ -3,6 +3,8 @@
 import pygame
 from .tower_menu import menu_options, menu_layout
 from .config import (
+    SCREEN_W,
+    SIDEBAR_W,
     GRID_W,
     GRID_H,
     MARGIN_X,
@@ -63,6 +65,10 @@ class InputMixin:
 
     def handle_game_event(self, ev):
         r = self.run
+        if ev.type == pygame.MOUSEWHEEL and r.ui_mode == "none":
+            if pygame.mouse.get_pos()[0] >= SCREEN_W - SIDEBAR_W:
+                self.scroll_sidebar(-ev.y * 54)
+            return
         if ev.type == pygame.KEYDOWN:
             if ev.key == pygame.K_a:
                 r.show_arrows = not r.show_arrows
@@ -125,8 +131,14 @@ class InputMixin:
                     return
                 return
             if ev.key == pygame.K_ESCAPE:
-                self.save_run()
-                self.state = "menu"
+                if self.selected_tkey is not None:
+                    self.selected_tkey = None
+                    self.log("Placement canceled.")
+                else:
+                    self.save_run()
+                    self.state = "menu"
+            elif ev.key in (pygame.K_PAGEUP, pygame.K_PAGEDOWN):
+                self.scroll_sidebar(-240 if ev.key == pygame.K_PAGEUP else 240)
             elif ev.key == pygame.K_SPACE and r.phase == BUILD:
                 self.start_wave()
             elif ev.key == pygame.K_f:
@@ -188,6 +200,8 @@ class InputMixin:
                 ]
                 if r.unlocked.get(order[idx], False):
                     self.selected_tkey = order[idx]
+                    for tower in r.towers:
+                        tower.selected = False
                     self.log(f"Selected {self.specs[self.selected_tkey].name}")
             elif ev.key == pygame.K_u:
                 self.open_upgrades()
