@@ -252,7 +252,7 @@ class GameTests(unittest.TestCase):
         # Recreate the CP02A save shape, which lacked source IDs and ranking.
         data["schema"] = 2
         old = data["run"]
-        for key in ("ranked", "next_tower_id", "next_enemy_id", "route_plan", "route_policy", "map_seed"):
+        for key in ("ranked", "next_tower_id", "next_enemy_id", "route_plan", "route_policy", "map_seed", "show_arrows", "spawn_lanes"):
             old.pop(key)
         for t in old["towers"]:
             t.pop("id")
@@ -261,6 +261,8 @@ class GameTests(unittest.TestCase):
             e.pop("slow_amount")
             e.pop("route_id")
             e.pop("route_index")
+            for field in ("barrier", "barrier_max", "ability_ready_at", "summons_left"):
+                e.pop(field)
             e["dots"] = [[d["dps"], d["until"]] for d in e["dots"]]
         Path(SAVE_PATH).write_text(json.dumps(data), encoding="utf-8")
         restored = RogueTD()
@@ -288,17 +290,19 @@ class GameTests(unittest.TestCase):
         self.assertEqual(run.coins - coins, 5)
         self.assertEqual((replacement.kills, replacement.xp, replacement.dmg_done), (0, 0, 0))
 
-    def test_all_modes_through_boss_and_relic_wave(self):
+    def test_all_modes_through_bosses_modifiers_and_relic_wave(self):
         # A deterministic budget-limited smoke playthrough, not a balance benchmark.
-        self.game.diff_sel = 0
-        for mode, seed in (("Single Path", 12345), ("Multi Entrances", 2026), ("Branching Path", 777)):
-            with self.subTest(mode=mode):
+        for mode, seed, difficulty in (("Single Path", 12345, 0),
+                                       ("Multi Entrances", 2026, 1),
+                                       ("Branching Path", 777, 2)):
+            with self.subTest(mode=mode, difficulty=difficulty):
+                self.game.diff_sel = difficulty
                 run = self.new_run(mode, seed)
                 path = [(x, y) for y, row in enumerate(run.grid)
                         for x, tile in enumerate(row) if tile == 1]
                 pads = [(x, y) for y, row in enumerate(run.grid)
                         for x, tile in enumerate(row) if tile == 2]
-                for wave in range(1, 11):
+                for wave in range(1, 16):
                     # Spend only earned coins. Prefer coverage of less defended tiles.
                     while run.coins >= self.game.specs["arrow"].base_cost:
                         kind = "cannon" if wave >= 4 and run.coins >= 90 else "arrow"
@@ -332,7 +336,7 @@ class GameTests(unittest.TestCase):
                     if wave == 10:
                         self.assertEqual(run.ui_mode, "relic")
                         self.game.apply_relic_choice(0)
-                print(f"Smoke playthrough: {mode}; 10 waves cleared; {run.lives} lives remaining")
+                print(f"Smoke playthrough: {mode} / {run.difficulty}; 15 waves cleared; {run.lives} lives remaining")
 
     def test_explicit_routes_follow_both_branches_and_resume(self):
         run = self.new_run("Branching Path", 42)
@@ -493,3 +497,33 @@ class GameTests(unittest.TestCase):
         restored.handle_game_event(pygame.event.Event(pygame.KEYDOWN, key=pygame.K_i))
         restored.update_game(0.1)
         self.assertGreater(restored.run.sim_time, clock)
+
+    def test_schema_four_active_wave_migrates_remaining_spawns(self):
+        run = self.new_run("Multi Entrances", 123)
+        self.game.start_wave()
+        for _ in range(50):
+            self.game.update_game(0.1)
+        remaining = sum(g.count for g in run.spawn_groups)
+        self.assertGreater(remaining, 0)
+        self.assertTrue(self.game.save_run())
+        data = json.loads(Path(SAVE_PATH).read_text())
+        # Recreate the v1.7.0 schema: no entrance schedules or ability state.
+        data["schema"] = 4
+        old = data["run"]
+        old.pop("spawn_lanes")
+        old.pop("show_arrows")
+        for enemy in old["enemies"]:
+            for field in ("barrier", "barrier_max", "ability_ready_at", "summons_left"):
+                enemy.pop(field)
+        Path(SAVE_PATH).write_text(json.dumps(data), encoding="utf-8")
+        restored = RogueTD()
+        self.assertIsNotNone(restored.run)
+        self.assertEqual(restored.run.route_plan, run.route_plan)
+        self.assertEqual(restored.run.enemies, run.enemies)
+        self.assertTrue(restored.run.show_arrows)
+        restored.continue_run()
+        restored.update_game(0.1)
+        self.assertEqual(sum(g.count for g in restored.run.spawn_groups), remaining)
+        validate_schedule(restored.run.spawn_lanes, restored.run.spawn_groups, len(run.starts))
+        self.assertTrue(restored.save_run())
+        self.assertEqual(json.loads(Path(SAVE_PATH).read_text())["schema"], 5)
