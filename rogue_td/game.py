@@ -1,0 +1,169 @@
+"""Game initialization, state transitions and main loop."""
+
+import time
+import pygame
+from typing import (
+    List,
+    Optional,
+)
+from .config import (
+    VERSION,
+    SCREEN_W,
+    SCREEN_H,
+    FPS,
+    COMBAT,
+    DIFFICULTIES,
+)
+from .models import (
+    TowerSpec,
+    FloatingText,
+    Projectile,
+    RunState,
+)
+
+
+from .maps import MapMixin
+from .persistence import PersistenceMixin
+from .waves import WaveMixin
+from .enemies import EnemyMixin
+from .towers import TowerMixin
+from .combat import CombatMixin
+from .progression import ProgressionMixin
+from .effects import EffectsMixin
+from .rendering import RenderingMixin
+from .input import InputMixin
+
+
+class RogueTD(
+    MapMixin,
+    PersistenceMixin,
+    WaveMixin,
+    EnemyMixin,
+    TowerMixin,
+    CombatMixin,
+    ProgressionMixin,
+    EffectsMixin,
+    RenderingMixin,
+    InputMixin,
+):
+    """Game initialization, state transitions and main loop."""
+
+    def __init__(self):
+        pygame.init()
+        self.screen = pygame.display.set_mode((SCREEN_W, SCREEN_H))
+        pygame.display.set_caption(VERSION)
+        self.clock = pygame.time.Clock()
+        self.font = pygame.font.SysFont("consolas", 18)
+        self.font_small = pygame.font.SysFont("consolas", 16)
+        self.font_big = pygame.font.SysFont("consolas", 28)
+        self.running = True
+        self.state = "menu"
+        self.menu_sel = 0
+        self.mode_sel = 0
+        self.diff_sel = 1
+        self.selected_tkey = None
+        self._last_log = ""
+        self.ftexts: List[FloatingText] = []
+        self.projectiles: List[Projectile] = []
+        self.specs = {
+            "arrow": TowerSpec("arrow", "Arrow", 50, 9, 1.3, 4, (100, 190, 255)),
+            "cannon": TowerSpec(
+                "cannon", "Cannon", 90, 22, 0.40, 6, (220, 170, 90), splash=2
+            ),
+            "frost": TowerSpec(
+                "frost", "Frost", 60, 5, 0.9, 4, (160, 220, 255), slow=0.45
+            ),
+            "storm": TowerSpec("storm", "Storm", 110, 6, 2.2, 5, (200, 120, 240)),
+            "poison": TowerSpec("poison", "Poison", 70, 3, 1.0, 4, (120, 220, 120)),
+            "chain": TowerSpec("chain", "Chain", 120, 5, 1.6, 4, (200, 200, 120)),
+            "sniper": TowerSpec("sniper", "Sniper", 140, 28, 0.35, 7, (220, 120, 160)),
+        }
+        self.short = {
+            "arrow": "A",
+            "cannon": "C",
+            "frost": "F",
+            "storm": "S",
+            "poison": "P",
+            "chain": "Ch",
+            "sniper": "Sn",
+        }
+        self.run: Optional[RunState] = None
+        self.load_save_if_exists()
+
+    def new_run(self, mode):
+        diff = DIFFICULTIES[self.diff_sel]
+        grid, starts, exits = self.new_map(mode)
+        base_coins = {"Easy": 240, "Normal": 180, "Hard": 150}[diff]
+        lives = {"Easy": 30, "Normal": 20, "Hard": 15}[diff]
+        self.run = RunState(
+            mode=mode,
+            difficulty=diff,
+            coins=base_coins,
+            lives=lives,
+            grid=grid,
+            starts=starts,
+            exits=exits,
+        )
+        self.state = "game"
+        self.clear_save()
+        self.log(f"{diff} run started")
+
+    def continue_run(self):
+        if self.run:
+            self.state = "game"
+
+    def end_run(self):
+        if not self.run:
+            return
+        self.state = "name_entry"
+        self.run.name_entry = ""
+
+    def log(self, msg):
+        self._last_log = msg
+
+    def update_game(self, dt):
+        r = self.run
+        mult = 2.0 if r.fast else 1.0
+        if r.phase == COMBAT and r.ui_mode == "none":
+            self.tick_towers(dt * mult)
+            self.tick_enemies(dt * mult)
+        for ft in self.ftexts[:]:
+            ft.ttl -= dt
+            ft.y += ft.vy * dt
+            if ft.ttl <= 0:
+                self.ftexts.remove(ft)
+        for p in self.projectiles[:]:
+            p.ttl -= dt
+            if p.ttl <= 0:
+                self.projectiles.remove(p)
+
+    def run_loop(self):
+        while self.running:
+            dt = self.clock.tick(FPS) / 1000.0
+            for ev in pygame.event.get():
+                if ev.type == pygame.QUIT:
+                    self.save_run()
+                    self.running = False
+                if self.state == "menu":
+                    self.handle_menu_event(ev)
+                elif self.state == "leaderboard":
+                    self.handle_leader_event(ev)
+                elif self.state == "name_entry":
+                    self.handle_name_event(ev)
+                elif self.state == "game":
+                    self.handle_game_event(ev)
+            if self.state == "menu":
+                self.draw_menu()
+            elif self.state == "leaderboard":
+                self.draw_leaderboards()
+            elif self.state == "name_entry":
+                self.draw_name_entry()
+            elif self.state == "game":
+                self.update_game(dt)
+                self.draw_game()
+            pygame.display.flip()
+        pygame.quit()
+
+
+def main():
+    RogueTD().run_loop()

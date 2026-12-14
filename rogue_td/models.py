@@ -1,0 +1,149 @@
+"""Run state and gameplay data models."""
+
+from collections import (
+    defaultdict,
+)
+from dataclasses import (
+    dataclass,
+    field,
+)
+from typing import (
+    List,
+    Tuple,
+    Dict,
+)
+from .config import (
+    MODE_SINGLE,
+    BUILD,
+)
+
+
+@dataclass
+class TowerSpec:
+    key: str
+    name: str
+    base_cost: int
+    dmg: float
+    rof: float
+    rng: int
+    color: Tuple[int, int, int]
+    slow: float = 0.0
+    splash: int = 0
+
+
+@dataclass
+class Tower:
+    tkey: str
+    gx: int
+    gy: int
+    level: int = 1
+    xp: float = 0.0
+    dmg_mod: float = 0.0
+    rof_mod: float = 0.0
+    rng_mod: int = 0
+    last_shot: float = 0.0
+    selected: bool = False
+    dmg_done: float = 0.0
+    shots: int = 0
+    hits: int = 0
+    poison_bonus: float = 0.0
+    chain_bounces: int = 0
+    crit_chance: float = 0.0
+    armor_pierce: float = 0.0
+    target_mode: str = "First"
+    prio: str = "None"
+    label_idx: int = 0
+
+    def base_stats(self, spec: "TowerSpec"):
+        dmg = spec.dmg * (1.0 + 0.15 * (self.level - 1) + self.dmg_mod)
+        rof = spec.rof * (1.0 + 0.1 * (self.level - 1) + self.rof_mod)
+        rng = spec.rng + self.rng_mod
+        return (dmg, rof, rng)
+
+
+@dataclass
+class Enemy:
+    gx: int
+    gy: int
+    hp: float
+    max_hp: float
+    speed: float
+    etype: str = "grunt"
+    boss: bool = False
+    armor: float = 0.0
+    slow_until: float = 0.0
+    path_goal: Tuple[int, int] = (0, 0)
+    progress: float = 0.0
+    id: int = 0
+    dots: List[Tuple[float, float]] = field(default_factory=list)
+    tag_fast: bool = False
+    tag_swarm: bool = False
+
+
+@dataclass
+class SpawnGroup:
+    etype: str
+    count: int
+    hp: float
+    speed: float
+    armor: float = 0.0
+    boss: bool = False
+
+
+@dataclass
+class FloatingText:
+    x: float
+    y: float
+    text: str
+    ttl: float
+    vy: float
+    color: Tuple[int, int, int] = (255, 255, 255)
+
+
+@dataclass
+class Projectile:
+    sx: float
+    sy: float
+    ex: float
+    ey: float
+    ttl: float
+    max_ttl: float
+    color: Tuple[int, int, int]
+    radius: int = 3
+
+
+@dataclass
+class RunState:
+    mode: str = MODE_SINGLE
+    difficulty: str = "Normal"
+    coins: int = 150
+    wave: int = 1
+    lives: int = 20
+    phase: int = BUILD
+    fast: bool = False
+    unlocked: Dict[str, bool] = field(
+        default_factory=lambda: {
+            "arrow": True,
+            "cannon": True,
+            "frost": False,
+            "storm": False,
+            "poison": False,
+            "chain": False,
+            "sniper": False,
+        }
+    )
+    grid: List[List[int]] = field(default_factory=list)
+    starts: List[Tuple[int, int]] = field(default_factory=list)
+    exits: List[Tuple[int, int]] = field(default_factory=list)
+    towers: List[Tower] = field(default_factory=list)
+    enemies: List[Enemy] = field(default_factory=list)
+    spawn_groups: List[SpawnGroup] = field(default_factory=list)
+    next_spawn_t: float = 0.0
+    spawn_group_idx: int = 0
+    spawn_rot: int = 0
+    score: int = 0
+    name_entry: str = ""
+    ui_mode: str = "none"
+    ui_data: dict = field(default_factory=dict)
+    wave_clear_at: float = 0.0
+    relics: Dict[str, float] = field(default_factory=lambda: defaultdict(float))

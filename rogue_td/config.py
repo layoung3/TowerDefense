@@ -1,0 +1,31 @@
+"""Original gameplay constants and presentation defaults."""
+
+VERSION = "Rogue TD v1.5.9"
+SCREEN_W, SCREEN_H = (1280, 720)
+FPS = 60
+GRID_W, GRID_H = (34, 20)
+MARGIN_X, MARGIN_Y = (24, 24)
+SIDEBAR_W = 320
+SAVE_PATH = "td_save.json"
+LEADERBOARD_PATH = "td_leaderboards.json"
+COL_BG = (18, 18, 22)
+COL_TEXT = (235, 240, 255)
+COL_UI = (30, 32, 42)
+COL_PATH = (70, 80, 100)
+COL_PAD = (44, 48, 62)
+COL_TOWER_RING = (255, 255, 255)
+COL_ENEMY = (240, 120, 120)
+COL_BOSS = (255, 180, 60)
+COL_HP_BG = (45, 18, 18)
+COL_HP = (210, 50, 50)
+COL_EXIT = (200, 80, 80)
+COL_START = (80, 180, 120)
+COL_PREVIEW_OK = (120, 210, 120)
+COL_PREVIEW_BAD = (210, 120, 120)
+COL_PANEL = (22, 24, 30)
+COL_DIM = (0, 0, 0)
+MODE_SINGLE = "Single Path"
+MODE_MULTI = "Multi Entrances"
+ALL_MODES = [MODE_SINGLE, MODE_MULTI]
+BUILD, COMBAT = (0, 1)
+DIFFICULTIES = ["Easy", "Normal", "Hard"]

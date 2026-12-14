@@ -1,0 +1,198 @@
+"""Pygame keyboard and mouse event handling."""
+
+import pygame
+from .config import (
+    GRID_W,
+    GRID_H,
+    MARGIN_X,
+    MARGIN_Y,
+    ALL_MODES,
+    BUILD,
+    DIFFICULTIES,
+)
+
+
+class InputMixin:
+    """Pygame keyboard and mouse event handling."""
+
+    def handle_menu_event(self, ev):
+        if ev.type == pygame.KEYDOWN:
+            if ev.key == pygame.K_UP:
+                self.menu_sel = (self.menu_sel - 1) % 4
+            elif ev.key == pygame.K_DOWN:
+                self.menu_sel = (self.menu_sel + 1) % 4
+            elif ev.key == pygame.K_LEFT and self.menu_sel == 0:
+                self.mode_sel = (self.mode_sel - 1) % len(ALL_MODES)
+            elif ev.key == pygame.K_RIGHT and self.menu_sel == 0:
+                self.mode_sel = (self.mode_sel + 1) % len(ALL_MODES)
+            elif ev.key == pygame.K_d:
+                self.diff_sel = (self.diff_sel + 1) % len(DIFFICULTIES)
+            elif ev.key == pygame.K_RETURN:
+                if self.menu_sel == 0:
+                    self.new_run(ALL_MODES[self.mode_sel])
+                elif self.menu_sel == 1 and self.run:
+                    self.continue_run()
+                elif self.menu_sel == 2:
+                    self.state = "leaderboard"
+                elif self.menu_sel == 3:
+                    self.running = False
+
+    def handle_leader_event(self, ev):
+        if ev.type == pygame.KEYDOWN and ev.key == pygame.K_ESCAPE:
+            self.state = "menu"
+
+    def handle_name_event(self, ev):
+        if ev.type == pygame.KEYDOWN:
+            if ev.key == pygame.K_RETURN:
+                name = self.run.name_entry.strip() or "Anonymous"
+                self.add_leader(self.run.mode, name, self.run.wave)
+                self.clear_save()
+                self.run = None
+                self.state = "menu"
+            elif ev.key == pygame.K_BACKSPACE:
+                self.run.name_entry = self.run.name_entry[:-1]
+            else:
+                ch = ev.unicode
+                if ch.isprintable() and len(self.run.name_entry) < 18:
+                    self.run.name_entry += ch
+
+    def handle_game_event(self, ev):
+        r = self.run
+        if ev.type == pygame.KEYDOWN:
+            if r.ui_mode == "upgrade":
+                if ev.key in (pygame.K_ESCAPE, pygame.K_BACKSPACE):
+                    r.ui_mode = "none"
+                    r.ui_data.clear()
+                    self.log("Upgrade canceled.")
+                elif ev.key in (pygame.K_1, pygame.K_2, pygame.K_3, pygame.K_4):
+                    idx = {pygame.K_1: 0, pygame.K_2: 1, pygame.K_3: 2, pygame.K_4: 3}[
+                        ev.key
+                    ]
+                    self.apply_upgrade_choice(idx)
+                return
+            if r.ui_mode == "unlock":
+                if ev.key in (pygame.K_ESCAPE, pygame.K_BACKSPACE):
+                    r.ui_mode = "none"
+                    r.ui_data.clear()
+                    self.log("Unlock canceled.")
+                elif ev.key in (
+                    pygame.K_1,
+                    pygame.K_2,
+                    pygame.K_3,
+                    pygame.K_4,
+                    pygame.K_5,
+                ):
+                    key_to_idx = {
+                        pygame.K_1: 0,
+                        pygame.K_2: 1,
+                        pygame.K_3: 2,
+                        pygame.K_4: 3,
+                        pygame.K_5: 4,
+                    }
+                    idx = key_to_idx.get(ev.key, -1)
+                    if idx != -1:
+                        self.apply_unlock_choice(idx)
+                return
+            if r.ui_mode == "recap":
+                if ev.key in (pygame.K_RETURN, pygame.K_ESCAPE, pygame.K_SPACE):
+                    pending = r.ui_data.get("pending_relic", False)
+                    r.ui_mode = "none"
+                    r.ui_data.clear()
+                    self.log("Recap closed.")
+                    if pending:
+                        self.open_relic_modal()
+                return
+            if r.ui_mode == "relic":
+                if ev.key in (pygame.K_1, pygame.K_2, pygame.K_3):
+                    idx = {pygame.K_1: 0, pygame.K_2: 1, pygame.K_3: 2}[ev.key]
+                    self.apply_relic_choice(idx)
+                    return
+                if ev.key in (pygame.K_ESCAPE, pygame.K_BACKSPACE):
+                    r.ui_mode = "none"
+                    r.ui_data.clear()
+                    self.log("Relic skipped.")
+                    return
+                return
+            if ev.key == pygame.K_ESCAPE:
+                self.save_run()
+                self.state = "menu"
+            elif ev.key == pygame.K_SPACE and r.phase == BUILD:
+                self.start_wave()
+            elif ev.key == pygame.K_f:
+                r.fast = not r.fast
+                self.log(f"Speed {('2x' if r.fast else '1x')}")
+            elif ev.key == pygame.K_s:
+                self.save_run()
+                self.log("Saved.")
+            elif ev.key == pygame.K_m and r.phase == BUILD:
+                grid, starts, exits = self.new_map(r.mode)
+                r.grid = grid
+                r.starts = starts
+                r.exits = exits
+                r.towers.clear()
+                r.enemies.clear()
+                self.log("Map rerolled.")
+            elif ev.key == pygame.K_0 and r.phase == BUILD:
+                r.wave = 50
+                r.enemies.clear()
+                r.spawn_groups.clear()
+                r.wave_clear_at = 0.0
+                self.log("Test mode: jumped to wave 50. Press SPACE to start.")
+            elif ev.key in (
+                pygame.K_1,
+                pygame.K_2,
+                pygame.K_3,
+                pygame.K_4,
+                pygame.K_5,
+                pygame.K_6,
+                pygame.K_7,
+            ):
+                idx = {
+                    pygame.K_1: 0,
+                    pygame.K_2: 1,
+                    pygame.K_3: 2,
+                    pygame.K_4: 3,
+                    pygame.K_5: 4,
+                    pygame.K_6: 5,
+                    pygame.K_7: 6,
+                }[ev.key]
+                order = [
+                    "arrow",
+                    "cannon",
+                    "frost",
+                    "storm",
+                    "poison",
+                    "chain",
+                    "sniper",
+                ]
+                if r.unlocked.get(order[idx], False):
+                    self.selected_tkey = order[idx]
+                    self.log(f"Selected {self.specs[self.selected_tkey].name}")
+            elif ev.key == pygame.K_u:
+                self.open_upgrades()
+            elif ev.key == pygame.K_r:
+                self.open_unlocks()
+            elif ev.key == pygame.K_t:
+                sel = next((t for t in r.towers if t.selected), None)
+                if sel:
+                    modes = ["First", "Last", "Strongest", "Closest"]
+                    i = (modes.index(sel.target_mode) + 1) % len(modes)
+                    sel.target_mode = modes[i]
+                    self.log(f"Targeting → {sel.target_mode}")
+            elif ev.key == pygame.K_y:
+                sel = next((t for t in r.towers if t.selected), None)
+                if sel:
+                    prios = ["None", "Boss", "Fast", "Armored", "Swarm"]
+                    i = (prios.index(sel.prio) + 1) % len(prios)
+                    sel.prio = prios[i]
+                    self.log(f"Priority → {sel.prio}")
+        elif ev.type == pygame.MOUSEBUTTONDOWN:
+            T = self.tile_size()
+            mx, my = pygame.mouse.get_pos()
+            gx = (mx - MARGIN_X) // T
+            gy = (my - MARGIN_Y) // T
+            if 0 <= gx < GRID_W and 0 <= gy < GRID_H:
+                if ev.button == 1:
+                    self.place_tower(gx, gy)
+                elif ev.button == 3:
+                    self.sell_tower(gx, gy)
