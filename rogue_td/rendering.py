@@ -3,6 +3,7 @@
 import time
 import pygame
 from .enemy_types import ENEMY_TYPES
+from .tower_menu import menu_options, menu_layout
 from .config import (
     VERSION,
     SCREEN_W,
@@ -213,6 +214,15 @@ class RenderingMixin:
     def draw_enemies(self):
         r = self.run
         T = self.tile_size()
+        # Fallen skeletons remain visible as bone piles with a revival countdown.
+        for corpse in r.fallen_skeletons:
+            px, py = self.grid_to_px(corpse.gx, corpse.gy)
+            cx, cy = px + T // 2, py + T // 2
+            color = ENEMY_TYPES["skeleton"].color
+            pygame.draw.line(self.screen, color, (cx - 6, cy - 5), (cx + 6, cy + 5), 3)
+            pygame.draw.line(self.screen, color, (cx - 6, cy + 5), (cx + 6, cy - 5), 3)
+            remaining = max(0.0, corpse.revive_at - r.sim_time)
+            pygame.draw.rect(self.screen, (245, 204, 100), (px + 3, py + T - 4, int((T - 6) * min(1, remaining / 3)), 3))
         for e in r.enemies:
             px, py = self.grid_to_px(e.gx, e.gy)
             cx, cy = px + T // 2, py + T // 2
@@ -288,9 +298,9 @@ class RenderingMixin:
                 offsets = [(-small, -small), (small, -small), (0, small)]
                 for ox, oy in offsets:
                     pygame.draw.circle(self.screen, col, (cx + ox, cy + oy), small)
-            elif e.etype in ("healer", "regenerator", "commander"):
+            elif e.etype in ("healer", "regenerator", "commander", "skeleton"):
                 pygame.draw.circle(self.screen, ENEMY_TYPES[e.etype].color, (cx, cy), size // 2)
-                label = self.font_small.render({"healer": "+", "regenerator": "R", "commander": "C"}[e.etype], True, (20, 24, 30))
+                label = self.font_small.render({"healer": "+", "regenerator": "R", "commander": "C", "skeleton": "S"}[e.etype], True, (20, 24, 30))
                 self.screen.blit(label, label.get_rect(center=(cx, cy)))
             else:
                 col = COL_ENEMY
@@ -631,34 +641,6 @@ class RenderingMixin:
                 ),
                 (px + 16, py + panel_h - 32),
             )
-        if r.ui_mode == "upgrade":
-            panel_w, panel_h = (SIDEBAR_W - 24, 180)
-            px, py = (SCREEN_W - SIDEBAR_W + 12, SCREEN_H - panel_h - 12)
-            pygame.draw.rect(self.screen, COL_PANEL, (px, py, panel_w, panel_h))
-            pygame.draw.rect(self.screen, (90, 90, 110), (px, py, panel_w, panel_h), 2)
-            sel = r.ui_data.get("tower")
-            opts = r.ui_data.get("options", [])
-            cost = r.ui_data.get("cost", 0)
-            title = (
-                f"Upgrade {self.specs[sel.tkey].name} #{sel.label_idx} — Cost {cost}"
-            )
-            self.screen.blit(
-                self.font_small.render(title, True, COL_TEXT), (px + 12, py + 12)
-            )
-            oy = 36
-            for opt in opts:
-                line = opt[0]
-                self.screen.blit(
-                    self.font_small.render(line, True, COL_TEXT), (px + 16, py + oy)
-                )
-                oy += 22
-            self.screen.blit(
-                self.font_small.render(
-                    "Press 1/2/3/4 to apply, ESC to cancel", True, COL_TEXT
-                ),
-                (px + 12, py + panel_h - 28),
-            )
-
     def draw_menu(self):
         self.screen.fill(COL_BG)
         cx, cy = (SCREEN_W // 2, SCREEN_H // 2)
@@ -754,14 +736,48 @@ class RenderingMixin:
             spec = ENEMY_TYPES[group.etype]
             line = f"{spec.name} x{group.count} | HP {group.hp:.0f} | Speed {group.speed:.2f} | Armor {group.armor:g}"
             self.screen.blit(self.font.render(line, True, spec.color), (x + 20, yy))
-            yy += 23
+            yy += 20
             self.screen.blit(self.font_small.render(spec.description, True, COL_TEXT), (x + 35, yy))
-            yy += 27
+            yy += 22
         warning = self.next_boss_warning(run.wave)
         if warning:
             wave, spec = warning
             self.screen.blit(self.font.render(f"Boss wave {wave}: {spec.name}", True, (255, 215, 125)), (x + 20, y + height - 74))
         self.screen.blit(self.font_small.render("I / ESC: close and resume", True, COL_TEXT), (x + 20, y + height - 32))
+
+    def draw_tower_menu(self):
+        run = self.run
+        panel, buttons, _ = menu_layout(run)
+        tower = run.ui_data["tower"]
+        self.dim_background(135)
+        pygame.draw.rect(self.screen, COL_PANEL, panel, border_radius=8)
+        pygame.draw.rect(self.screen, (100, 115, 140), panel, 2, border_radius=8)
+        title = f"{run.ui_mode.title()} — {self.specs[tower.tkey].name} #{tower.label_idx}"
+        self.screen.blit(self.font_big.render(title, True, COL_TEXT), (panel.x + 18, panel.y + 10))
+        if run.ui_mode == "upgrade":
+            cost = run.ui_data["cost"]
+            subtitle = f"Cost: {cost} coins | Available: {run.coins}"
+        else:
+            subtitle = "Preferred type first; targeting rule breaks ties." if run.ui_mode == "priority" else "Choose how this tower ranks enemies."
+        self.screen.blit(self.font_small.render(subtitle, True, COL_TEXT), (panel.x + 18, panel.y + 37))
+        current = tower.target_mode if run.ui_mode == "targeting" else tower.prio
+        if current == "Strongest":
+            current = "Highest Health"
+        cursor = run.ui_data.get("cursor", 0)
+        for index, ((label, description), rect) in enumerate(zip(menu_options(run), buttons)):
+            selected = run.ui_mode != "upgrade" and label == current
+            active = index == cursor or rect.collidepoint(pygame.mouse.get_pos())
+            affordable = run.ui_mode != "upgrade" or run.coins >= run.ui_data["cost"]
+            pygame.draw.rect(self.screen, (55, 72, 97) if active else (36, 43, 57), rect, border_radius=4)
+            if selected:
+                pygame.draw.rect(self.screen, (115, 210, 150), rect, 2, border_radius=4)
+            digit = (index + 1) % 10
+            color = COL_TEXT if affordable else (145, 145, 155)
+            self.screen.blit(self.font_small.render(f"[{digit}] {label}", True, color), (rect.x + 9, rect.y + 4))
+            if description:
+                self.screen.blit(self.font_small.render(description, True, (165, 180, 199)), (rect.x + 9, rect.y + 21))
+        footer = "Click / number / arrows + Enter | ESC: close"
+        self.screen.blit(self.font_small.render(footer, True, COL_TEXT), (panel.x + 18, panel.bottom - 30))
 
     def draw_game(self):
         self.screen.fill(COL_BG)
@@ -775,3 +791,5 @@ class RenderingMixin:
             self.draw_wave_brief()
         elif self.run.ui_mode == "wave_info":
             self.draw_wave_info()
+        elif self.run.ui_mode in ("upgrade", "targeting", "priority"):
+            self.draw_tower_menu()

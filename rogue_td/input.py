@@ -1,6 +1,7 @@
 """Pygame keyboard and mouse event handling."""
 
 import pygame
+from .tower_menu import menu_options, menu_layout
 from .config import (
     GRID_W,
     GRID_H,
@@ -77,16 +78,8 @@ class InputMixin:
             if ev.key == pygame.K_i and r.ui_mode == "none":
                 r.ui_mode = "wave_info"
                 return
-            if r.ui_mode == "upgrade":
-                if ev.key in (pygame.K_ESCAPE, pygame.K_BACKSPACE):
-                    r.ui_mode = "none"
-                    r.ui_data.clear()
-                    self.log("Upgrade canceled.")
-                elif ev.key in (pygame.K_1, pygame.K_2, pygame.K_3, pygame.K_4):
-                    idx = {pygame.K_1: 0, pygame.K_2: 1, pygame.K_3: 2, pygame.K_4: 3}[
-                        ev.key
-                    ]
-                    self.apply_upgrade_choice(idx)
+            if r.ui_mode in ("upgrade", "targeting", "priority"):
+                self.handle_tower_menu_key(ev.key)
                 return
             if r.ui_mode == "unlock":
                 if ev.key in (pygame.K_ESCAPE, pygame.K_BACKSPACE):
@@ -152,6 +145,7 @@ class InputMixin:
                 r.map_seed = layout.seed
                 r.towers.clear()
                 r.enemies.clear()
+                r.fallen_skeletons.clear()
                 r.spawn_lanes.clear()
                 self.ftexts.clear()
                 self.projectiles.clear()
@@ -160,6 +154,7 @@ class InputMixin:
                 r.ranked = False
                 r.wave = 50
                 r.enemies.clear()
+                r.fallen_skeletons.clear()
                 r.spawn_groups.clear()
                 r.spawn_lanes.clear()
                 r.wave_clear_at = 0.0
@@ -199,20 +194,20 @@ class InputMixin:
             elif ev.key == pygame.K_r:
                 self.open_unlocks()
             elif ev.key == pygame.K_t:
-                sel = next((t for t in r.towers if t.selected), None)
-                if sel:
-                    modes = ["First", "Last", "Strongest", "Closest"]
-                    i = (modes.index(sel.target_mode) + 1) % len(modes)
-                    sel.target_mode = modes[i]
-                    self.log(f"Targeting → {sel.target_mode}")
+                self.open_target_menu("targeting")
             elif ev.key == pygame.K_y:
-                sel = next((t for t in r.towers if t.selected), None)
-                if sel:
-                    prios = ["None", "Boss", "Fast", "Armored", "Swarm"]
-                    i = (prios.index(sel.prio) + 1) % len(prios)
-                    sel.prio = prios[i]
-                    self.log(f"Priority → {sel.prio}")
-        elif ev.type == pygame.MOUSEBUTTONDOWN and r.ui_mode == "none":
+                self.open_target_menu("priority")
+        elif ev.type == pygame.MOUSEBUTTONDOWN:
+            if r.ui_mode in ("upgrade", "targeting", "priority"):
+                if ev.button == 1:
+                    _, buttons, _ = menu_layout(r)
+                    for index, rect in enumerate(buttons):
+                        if rect.collidepoint(ev.pos):
+                            self.choose_tower_menu_option(index)
+                            break
+                return
+            if r.ui_mode != "none":
+                return
             T = self.tile_size()
             mx, my = ev.pos
             gx = (mx - MARGIN_X) // T
@@ -222,3 +217,31 @@ class InputMixin:
                     self.place_tower(gx, gy)
                 elif ev.button == 3:
                     self.sell_tower(gx, gy)
+
+    def choose_tower_menu_option(self, index):
+        if self.run.ui_mode == "upgrade":
+            self.apply_upgrade_choice(index)
+        else:
+            self.apply_target_choice(index)
+
+    def handle_tower_menu_key(self, key):
+        run = self.run
+        close_key = {"upgrade": pygame.K_u, "targeting": pygame.K_t,
+                     "priority": pygame.K_y}[run.ui_mode]
+        if key in (pygame.K_ESCAPE, pygame.K_BACKSPACE, close_key):
+            run.ui_mode = "none"
+            run.ui_data.clear()
+            return
+        options = menu_options(run)
+        _, _, columns = menu_layout(run)
+        cursor = run.ui_data.get("cursor", 0)
+        moves = {pygame.K_UP: -columns, pygame.K_DOWN: columns,
+                 pygame.K_LEFT: -1, pygame.K_RIGHT: 1}
+        if key in moves:
+            run.ui_data["cursor"] = (cursor + moves[key]) % len(options)
+        elif key == pygame.K_RETURN:
+            self.choose_tower_menu_option(cursor)
+        elif pygame.K_1 <= key <= pygame.K_9:
+            self.choose_tower_menu_option(key - pygame.K_1)
+        elif key == pygame.K_0:
+            self.choose_tower_menu_option(9)

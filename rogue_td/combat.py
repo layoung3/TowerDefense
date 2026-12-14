@@ -1,6 +1,7 @@
 """Target selection, damage and tower combat."""
 
 import random
+from .targeting import select_target
 from .models import (
     Tower,
     Enemy,
@@ -25,29 +26,7 @@ class CombatMixin:
                 cand.append((e, dist_to_exit))
         if not cand:
             return (None, dmg, rof, spec)
-        subset = cand
-        if t.prio != "None":
-            if t.prio == "Boss":
-                subset = [ed for ed in cand if ed[0].boss]
-            elif t.prio == "Fast":
-                subset = [ed for ed in cand if ed[0].tag_fast]
-            elif t.prio == "Armored":
-                subset = [ed for ed in cand if ed[0].armor > 0.0]
-            elif t.prio == "Swarm":
-                subset = [ed for ed in cand if ed[0].tag_swarm]
-            if not subset:
-                subset = cand
-        mode = t.target_mode
-        if mode == "First":
-            target = min(subset, key=lambda ed: ed[1])[0]
-        elif mode == "Last":
-            target = max(subset, key=lambda ed: ed[1])[0]
-        elif mode == "Strongest":
-            target = max(subset, key=lambda ed: ed[0].hp)[0]
-        else:
-            target = min(
-                subset, key=lambda ed: (ed[0].gx - t.gx) ** 2 + (ed[0].gy - t.gy) ** 2
-            )[0]
+        target = select_target(cand, t, self.effective_enemy_speed)
         return (target, dmg, rof, spec)
 
     def on_kill(self, t, spec):
@@ -93,7 +72,14 @@ class CombatMixin:
             self.spawn_text(*self.enemy_center(target), f"{damage + absorbed:.0f}", color)
         if target.hp <= 0:
             self.run.enemies.remove(target)
-            self.on_kill(tower, self.specs[tower.tkey] if tower is not None else None)
+            # Skeleton: the first defeat creates an untargetable corpse, not a kill reward.
+            if target.etype == "skeleton" and target.revives_left > 0:
+                target.revives_left -= 1
+                target.revive_at = self.run.sim_time + 3.0
+                target.dots.clear()
+                self.run.fallen_skeletons.append(target)
+            else:
+                self.on_kill(tower, self.specs[tower.tkey] if tower is not None else None)
 
     def apply_poison_damage(self, target, effect, amount):
         # Poison bypasses armor as before. Sold towers cannot credit replacements.

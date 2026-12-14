@@ -54,7 +54,7 @@ def _read_json(path):
 
 def _encode_run(run):
     payload = _json_value(run)
-    if run.ui_mode == "upgrade":
+    if run.ui_mode in ("upgrade", "targeting", "priority"):
         # The upgrade dialog must reference the actual tower after loading,
         # not a second deserialized copy of that tower.
         tower = run.ui_data["tower"]
@@ -82,11 +82,11 @@ def _migrate_schema_two(payload):
 def _decode_run(payload):
     data = dict(payload)
     data["towers"] = [Tower(**item) for item in data["towers"]]
-    data["enemies"] = [
-        Enemy(**{**item, "path_goal": tuple(item["path_goal"]),
-                 "dots": [PoisonEffect(**dot) for dot in item["dots"]]})
-        for item in data["enemies"]
-    ]
+    def decode_enemy(item):
+        return Enemy(**{**item, "path_goal": tuple(item["path_goal"]),
+                        "dots": [PoisonEffect(**dot) for dot in item["dots"]]})
+    data["enemies"] = [decode_enemy(item) for item in data["enemies"]]
+    data["fallen_skeletons"] = [decode_enemy(item) for item in data.get("fallen_skeletons", [])]
     data["spawn_groups"] = [SpawnGroup(**item) for item in data["spawn_groups"]]
     data["spawn_lanes"] = [SpawnLane(item["entrance"], item["next_at"],
                                      [SpawnTicket(**ticket) for ticket in item["pending"]])
@@ -104,16 +104,19 @@ def _decode_run(payload):
         or not isinstance(run.sim_time, (int, float)) or run.sim_time < 0
         or len(run.grid) != GRID_H or any(len(row) != GRID_W for row in run.grid)
         or not run.starts or not run.exits
-        or run.ui_mode not in ("none", "upgrade", "unlock", "recap", "relic", "wave_info")
+        or run.ui_mode not in ("none", "upgrade", "unlock", "recap", "relic", "wave_info", "targeting", "priority")
     ):
         raise ValueError("Invalid run state")
     if run.spawn_lanes:
         validate_schedule(run.spawn_lanes, run.spawn_groups, len(run.starts))
+    if any(e.etype != "skeleton" or e.hp != 0 or e.revives_left != 0
+           or e.revive_at <= 0 for e in run.fallen_skeletons):
+        raise ValueError("Invalid fallen skeleton")
     if run.route_plan:
         if type(run.map_seed) is not int:
             raise ValueError("Invalid map seed")
         validate_routes(run.grid, run.starts, run.exits, run.route_plan, run.route_policy)
-        for enemy in run.enemies:
+        for enemy in run.enemies + run.fallen_skeletons:
             if type(enemy.route_id) is not int or not 0 <= enemy.route_id < len(run.route_plan):
                 raise ValueError("Invalid enemy route")
             route = run.route_plan[enemy.route_id].points
@@ -121,9 +124,9 @@ def _decode_run(payload):
                     or route[enemy.route_index] != (enemy.gx, enemy.gy)
                     or route[-1] != enemy.path_goal):
                 raise ValueError("Invalid saved route progress")
-    elif run.route_policy != "legacy" or any(e.route_id is not None for e in run.enemies):
+    elif run.route_policy != "legacy" or any(e.route_id is not None for e in run.enemies + run.fallen_skeletons):
         raise ValueError("Missing route network")
-    if run.ui_mode == "upgrade":
+    if run.ui_mode in ("upgrade", "targeting", "priority"):
         position = tuple(run.ui_data.pop("tower_position"))
         tower = next((t for t in run.towers if (t.gx, t.gy) == position), None)
         if tower is None:
@@ -156,7 +159,7 @@ class PersistenceMixin:
             schema = data["schema"]
             if schema == 2:
                 payload = _migrate_schema_two(data["run"])
-            elif schema in (3, 4, SAVE_SCHEMA):
+            elif schema in (3, 4, 5, SAVE_SCHEMA):
                 payload = data["run"]
             else:
                 raise ValueError("Unsupported save schema")

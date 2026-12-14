@@ -63,7 +63,7 @@ class WaveMixin:
         _, health_mod, speed_mod, _ = self.wave_modifier(wave)
         # Introduce support enemies gradually; guarantee their first appearance.
         counts = {}
-        for key, unlock_wave in (("healer", 6), ("regenerator", 8), ("commander", 12)):
+        for key, unlock_wave in (("healer", 6), ("regenerator", 8), ("commander", 12), ("skeleton", 10)):
             if wave >= unlock_wave and (wave == unlock_wave or rng.random() < 0.55):
                 counts[key] = 1
         basic = [("grunt", 6)]
@@ -126,6 +126,7 @@ class WaveMixin:
         r.phase = COMBAT
         r.wave_clear_at = 0.0
         r.enemies.clear()
+        r.fallen_skeletons.clear()
         _, groups = self.preview_text_for_wave(r.wave)
         r.spawn_groups = [
             SpawnGroup(g.etype, g.count, g.hp, g.speed, g.armor, g.boss) for g in groups

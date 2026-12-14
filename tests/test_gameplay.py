@@ -16,6 +16,8 @@ import pygame
 
 from rogue_td.config import ALL_MODES, BUILD, COMBAT, SAVE_PATH
 from rogue_td.game import RogueTD
+from rogue_td.tower_menu import menu_layout
+from rogue_td.targeting import TARGET_MODES, PRIORITIES
 from rogue_td.maps import generate_map
 from rogue_td.spawning import plan_spawns, validate_schedule
 from rogue_td.models import Enemy, PoisonEffect, SpawnGroup, SpawnLane, SpawnTicket, Tower
@@ -252,7 +254,7 @@ class GameTests(unittest.TestCase):
         # Recreate the CP02A save shape, which lacked source IDs and ranking.
         data["schema"] = 2
         old = data["run"]
-        for key in ("ranked", "next_tower_id", "next_enemy_id", "route_plan", "route_policy", "map_seed", "show_arrows", "spawn_lanes"):
+        for key in ("ranked", "next_tower_id", "next_enemy_id", "route_plan", "route_policy", "map_seed", "show_arrows", "spawn_lanes", "fallen_skeletons"):
             old.pop(key)
         for t in old["towers"]:
             t.pop("id")
@@ -261,7 +263,7 @@ class GameTests(unittest.TestCase):
             e.pop("slow_amount")
             e.pop("route_id")
             e.pop("route_index")
-            for field in ("barrier", "barrier_max", "ability_ready_at", "summons_left"):
+            for field in ("barrier", "barrier_max", "ability_ready_at", "summons_left", "revives_left", "revive_at"):
                 e.pop(field)
             e["dots"] = [[d["dps"], d["until"]] for d in e["dots"]]
         Path(SAVE_PATH).write_text(json.dumps(data), encoding="utf-8")
@@ -271,7 +273,7 @@ class GameTests(unittest.TestCase):
         self.assertEqual(restored.run.coins, run.coins)
         self.assertEqual(restored.run.enemies[0].dots[0].tower_id, 0)
         self.assertTrue(restored.save_run())
-        self.assertEqual(json.loads(Path(SAVE_PATH).read_text())["schema"], 5)
+        self.assertEqual(json.loads(Path(SAVE_PATH).read_text())["schema"], 6)
 
     def test_poison_from_sold_tower_cannot_credit_replacement(self):
         run = self.new_run()
@@ -512,8 +514,9 @@ class GameTests(unittest.TestCase):
         old = data["run"]
         old.pop("spawn_lanes")
         old.pop("show_arrows")
+        old.pop("fallen_skeletons")
         for enemy in old["enemies"]:
-            for field in ("barrier", "barrier_max", "ability_ready_at", "summons_left"):
+            for field in ("barrier", "barrier_max", "ability_ready_at", "summons_left", "revives_left", "revive_at"):
                 enemy.pop(field)
         Path(SAVE_PATH).write_text(json.dumps(data), encoding="utf-8")
         restored = RogueTD()
@@ -526,4 +529,82 @@ class GameTests(unittest.TestCase):
         self.assertEqual(sum(g.count for g in restored.run.spawn_groups), remaining)
         validate_schedule(restored.run.spawn_lanes, restored.run.spawn_groups, len(run.starts))
         self.assertTrue(restored.save_run())
-        self.assertEqual(json.loads(Path(SAVE_PATH).read_text())["schema"], 5)
+        self.assertEqual(json.loads(Path(SAVE_PATH).read_text())["schema"], 6)
+
+    def test_targeting_and_priority_menu_choices(self):
+        run = self.new_run()
+        tower = self.place_arrow()
+        self.game.place_tower(tower.gx, tower.gy)
+        self.game.handle_game_event(pygame.event.Event(pygame.KEYDOWN, key=pygame.K_t))
+        self.assertEqual(run.ui_mode, "targeting")
+        self.game.draw_game()
+        index = next(i for i, option in enumerate(TARGET_MODES) if option[0] == "Highest Armor")
+        _, buttons, _ = menu_layout(run)
+        self.game.handle_game_event(pygame.event.Event(pygame.MOUSEBUTTONDOWN, button=1, pos=buttons[index].center))
+        self.assertEqual(tower.target_mode, "Highest Armor")
+        self.game.handle_game_event(pygame.event.Event(pygame.KEYDOWN, key=pygame.K_y))
+        self.game.draw_game()
+        self.assertTrue(self.game.save_run())
+        restored = RogueTD()
+        self.assertEqual(restored.run.ui_mode, "priority")
+        self.assertIs(restored.run.ui_data["tower"], restored.run.towers[0])
+        restored.handle_game_event(pygame.event.Event(pygame.KEYDOWN, key=pygame.K_0))
+        self.assertEqual(restored.run.towers[0].prio, "Skeleton")
+
+    def test_target_rules_and_priority_fallback(self):
+        run = self.new_run()
+        tower = self.place_arrow()
+        sx, sy = run.starts[0]
+        tower.gx, tower.gy = sx, sy
+        for key, hp, armor, boss in (("grunt", 100, 0, False), ("shield", 60, 3, False),
+                                     ("iron_warden", 70, 5, True), ("aegis_keeper", 40, 1, True)):
+            self.game.spawn_enemy(0, SpawnGroup(key, 1, hp, 1, armor, boss))
+        grunt, shield, warden, aegis = run.enemies
+        tower.target_mode = "Highest Health"
+        self.assertIs(self.game.tower_targets(tower)[0], grunt)
+        tower.target_mode = "Lowest Health"
+        self.assertIs(self.game.tower_targets(tower)[0], aegis)
+        tower.target_mode = "Highest Armor"
+        self.assertIs(self.game.tower_targets(tower)[0], warden)
+        tower.prio = "Shield"
+        self.assertIs(self.game.tower_targets(tower)[0], shield)
+        tower.target_mode = "Highest Shield"
+        self.assertIs(self.game.tower_targets(tower)[0], aegis)
+        tower.prio = "Healer"
+        self.assertIs(self.game.tower_targets(tower)[0], aegis)
+        tower.prio = "Boss"
+        tower.target_mode = "Highest Health"
+        self.assertIs(self.game.tower_targets(tower)[0], warden)
+
+    def test_skeleton_revives_once_and_waits_for_wave_completion(self):
+        run = self.new_run("Branching Path")
+        tower = self.place_arrow()
+        run.phase = COMBAT
+        self.game.spawn_enemy(0, SpawnGroup("skeleton", 1, 20, 1))
+        skeleton = run.enemies[0]
+        self.game.tick_enemies(1)
+        location = (skeleton.gx, skeleton.gy, skeleton.route_id, skeleton.route_index, skeleton.progress)
+        coins = run.coins
+        self.game.deal_damage(tower, skeleton, 100, self.game.specs["arrow"])
+        self.assertEqual(run.enemies, [])
+        self.assertEqual(run.fallen_skeletons, [skeleton])
+        self.assertEqual((run.coins, tower.kills), (coins, 0))
+        run.sim_time = 2.9
+        self.game.tick_enemies(0.1)
+        self.assertEqual(run.wave_clear_at, 0)
+        self.assertTrue(self.game.save_run())
+        restored = RogueTD()
+        restored.continue_run()
+        run = restored.run
+        run.sim_time = 3
+        restored.tick_enemies(0.1)
+        skeleton = run.enemies[0]
+        self.assertEqual((skeleton.gx, skeleton.gy, skeleton.route_id, skeleton.route_index, skeleton.progress), location)
+        self.assertEqual((skeleton.hp, skeleton.revives_left), (10, 0))
+        self.assertFalse(run.fallen_skeletons)
+        restored.deal_damage(run.towers[0], skeleton, 100, restored.specs["arrow"])
+        self.assertEqual((run.coins, run.towers[0].kills), (coins + 5, 1))
+        self.assertFalse(run.fallen_skeletons)
+        self.assertFalse(run.enemies)
+        restored.tick_enemies(0.1)
+        self.assertGreater(run.wave_clear_at, run.sim_time)

@@ -41,6 +41,10 @@ ENEMY_TYPES = {
     "commander": EnemyType("Commander", 1.25, 0.9, ability="haste",
                            description="Nearby normal enemies move 15% faster.",
                            color=(220, 130, 250)),
+    # Enemy: Skeleton
+    "skeleton": EnemyType("Skeleton", 0.85, 0.95, ability="revive",
+                          description="Revives once after 3s with 50% HP at its death location.",
+                          color=(222, 216, 193)),
     # Legacy boss remains available for older saves.
     "boss": EnemyType("Boss", 3, 1.05, 3, description="Heavy enemy; immune to slows."),
     # Boss: Iron Warden

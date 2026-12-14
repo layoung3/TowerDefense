@@ -1,6 +1,7 @@
 """In-run upgrades, unlocks, recap and relic choices."""
 
 import random
+from .targeting import TARGET_MODES, PRIORITIES
 from collections import (
     defaultdict,
 )
@@ -34,7 +35,7 @@ class ProgressionMixin:
         elif sel.tkey == "sniper":
             opts.append(("[4] +5% Crit Chance", "crit", +0.05))
         r.ui_mode = "upgrade"
-        r.ui_data = {"tower": sel, "cost": base_cost, "options": opts}
+        r.ui_data = {"tower": sel, "cost": base_cost, "options": opts, "cursor": 0}
         self.log(f"Upgrade cost: {base_cost}. Press option key or ESC to cancel.")
 
     def apply_upgrade_choice(self, key_idx):
@@ -76,6 +77,39 @@ class ProgressionMixin:
             self.log("+5% crit chance")
         r.ui_mode = "none"
         r.ui_data.clear()
+
+    def open_target_menu(self, kind):
+        run = self.run
+        if run.ui_mode != "none" or kind not in ("targeting", "priority"):
+            return
+        tower = next((t for t in run.towers if t.selected), None)
+        if tower is None:
+            self.log("Click a tower to select it first.")
+            return
+        options = TARGET_MODES if kind == "targeting" else PRIORITIES
+        value = tower.target_mode if kind == "targeting" else tower.prio
+        if value == "Strongest":
+            value = "Highest Health"
+        cursor = next((i for i, option in enumerate(options) if option[0] == value), 0)
+        run.ui_mode = kind
+        run.ui_data = {"tower": tower, "cursor": cursor}
+
+    def apply_target_choice(self, index):
+        run = self.run
+        if run.ui_mode not in ("targeting", "priority"):
+            return
+        options = TARGET_MODES if run.ui_mode == "targeting" else PRIORITIES
+        if not 0 <= index < len(options):
+            return
+        tower = run.ui_data["tower"]
+        value = options[index][0]
+        if run.ui_mode == "targeting":
+            tower.target_mode = value
+        else:
+            tower.prio = value
+        self.log(f"{run.ui_mode.title()} → {value}")
+        run.ui_mode = "none"
+        run.ui_data.clear()
 
     def open_unlocks(self):
         r = self.run

@@ -20,11 +20,11 @@ python -m pip install -r requirements.txt
 python -m rogue_td
 ```
 
-Menu: arrow keys, Enter, D for difficulty. Game: 1–7 select towers, left click to build/select, right click to sell, Space starts a wave, U upgrades, R unlocks, T/Y target/priority, F speed, S save, Esc menu. A toggles directional arrows, I opens wave information, and M rerolls before the first wave or tower placement. Towers can be placed and sold while enemies are active; upgrade, unlock and wave-info dialogs pause combat. Launch with `python -m rogue_td --debug` for unranked testing, including the 0 shortcut to wave 50. In leaderboards, D switches difficulty.
+Menu: arrow keys, Enter, D for difficulty. Game: 1–7 select towers, left click to build/select, right click to sell, Space starts a wave, U upgrades, R unlocks, T/Y open targeting/priority menus, F speed, S save, Esc menu. A toggles directional arrows, I opens wave information, and M rerolls before the first wave or tower placement. Towers can be placed and sold while enemies are active; upgrade, unlock and wave-info dialogs pause combat. Launch with `python -m rogue_td --debug` for unranked testing, including the 0 shortcut to wave 50. In leaderboards, D switches difficulty.
 
 ## Map layouts
 
-Single Path is a winding single route. Branching Path splits one entrance into two alternate lanes that rejoin or lead to separate goals. Multi Entrances generates two or three entrances with one to three destinations, including independent lanes, merging paths and split networks; destinations can be assigned per entrance or selected by weighted routes. Arrows show allowed travel directions, S/G labels identify entrances and goals, and the map seed is displayed below the grid. The entrance-to-goal legend shows destination chances. Existing saves retain their layout and routing; new schema-5 saves cannot be opened in v1.7.0 or earlier. Use separate folders for different versions if you need to retain older saves.
+Single Path is a winding single route. Branching Path splits one entrance into two alternate lanes that rejoin or lead to separate goals. Multi Entrances generates two or three entrances with one to three destinations, including independent lanes, merging paths and split networks; destinations can be assigned per entrance or selected by weighted routes. Arrows show allowed travel directions, S/G labels identify entrances and goals, and the map seed is displayed below the grid. The entrance-to-goal legend shows destination chances. Existing saves retain their layout and routing; new schema-6 saves cannot be opened in earlier versions. Use separate folders for different versions if you need to retain older saves.
 
 ## Testing and legacy comparison
 
@@ -37,3 +37,5 @@ The tests exercise representative game behavior and save/load integrity using he
 Development: [contributing](CONTRIBUTING.md) · [architecture](docs/ARCHITECTURE.md) · [roadmap](docs/ROADMAP.md) · [baseline](docs/BASELINE.md). MIT license applies to the original repository.
 
 See [CP04 development notes](docs/CP04.md) for new enemies, bosses, spawn pacing and save compatibility.
+
+Tower menus (U/T/Y) use mouse clicks, number shortcuts or arrow keys and Enter. They pause active combat. Skeletons appear from wave 10 and revive once at half health after three simulation seconds; rewards are paid only on final defeat.

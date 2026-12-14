@@ -65,6 +65,8 @@ class EnemyMixin:
         ability = ENEMY_TYPES[enemy.etype].ability
         if ability == "barrier":
             enemy.barrier = enemy.barrier_max = enemy.max_hp * 0.35
+        elif ability == "revive":
+            enemy.revives_left = 1
         elif ability == "heal":
             enemy.ability_ready_at = self.run.sim_time + 3
         elif ability == "summon":
@@ -109,6 +111,24 @@ class EnemyMixin:
             return 1.15
         return 1.0
 
+    def effective_enemy_speed(self, enemy):
+        slow = 1.0 - enemy.slow_amount if enemy.slow_until > self.run.sim_time and not enemy.boss else 1.0
+        return enemy.speed * slow * self.movement_multiplier(enemy)
+
+    def revive_skeletons(self):
+        """Return fallen skeletons to their original route position once."""
+        run = self.run
+        for enemy in run.fallen_skeletons[:]:
+            if run.sim_time < enemy.revive_at:
+                continue
+            run.fallen_skeletons.remove(enemy)
+            enemy.hp = enemy.max_hp * 0.5
+            enemy.revive_at = 0.0
+            enemy.dots.clear()
+            enemy.slow_until = enemy.slow_amount = 0.0
+            run.enemies.append(enemy)
+            self.spawn_text(*self.enemy_center(enemy), "RISE", (222, 216, 193))
+
     def remaining_route(self, enemy):
         """Distance along the assigned lane, not a shortcut across the grid."""
         if enemy.route_id is not None:
@@ -134,9 +154,8 @@ class EnemyMixin:
                 if e.hp <= 0:
                     continue
                 e.dots = [effect for effect in e.dots if effect.until > now]
-            slow_mod = 1.0 - e.slow_amount if e.slow_until > now and not e.boss else 1.0
             self.tick_enemy_ability(e, dt)
-            spd = e.speed * slow_mod * self.movement_multiplier(e)
+            spd = self.effective_enemy_speed(e)
             e.progress += spd * dt
             while e.progress >= 1.0:
                 e.progress -= 1.0
@@ -159,10 +178,12 @@ class EnemyMixin:
                 if r.lives <= 0:
                     self.end_run()
                     return
+        self.revive_skeletons()
         if (
             r.phase == COMBAT
             and all((gr.count <= 0 for gr in r.spawn_groups))
-            and (not r.enemies)
+            and not r.enemies
+            and not r.fallen_skeletons
             and (r.lives > 0)
         ):
             if r.wave_clear_at <= 0.0:

@@ -93,6 +93,8 @@ class Enemy:
     barrier_max: float = 0.0
     ability_ready_at: float = 0.0
     summons_left: int = 0
+    revives_left: int = 0
+    revive_at: float = 0.0
 
 
 @dataclass
@@ -186,3 +188,4 @@ class RunState:
     map_seed: int | None = None
     show_arrows: bool = True
     spawn_lanes: List[SpawnLane] = field(default_factory=list)
+    fallen_skeletons: List[Enemy] = field(default_factory=list)
