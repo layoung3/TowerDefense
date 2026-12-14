@@ -1,0 +1,15 @@
+Rogue TD is distributed under the MIT license (see LICENSE).
+
+The standalone executable contains third-party components, including:
+- Python: Python Software Foundation License, https://www.python.org/downloads/
+- Pygame 2.6.1: LGPL-2.1-or-later, https://github.com/pygame/pygame/tree/2.6.1
+- SDL and related native libraries distributed with Pygame: see Pygame's
+  dependency information and upstream notices.
+- PyInstaller 6.11.1 bootloader: GPL with a special exception permitting
+  distribution of bundled applications,
+  https://github.com/pyinstaller/pyinstaller/tree/v6.11.1
+
+Third-party components remain subject to their respective licenses. See
+third-party-licenses/ for license files collected from the build environment.
+The pinned dependencies and packaging workflow are available with the
+source commit referenced in BUILD-INFO.txt.

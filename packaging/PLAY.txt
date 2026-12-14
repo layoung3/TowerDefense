@@ -1,0 +1,26 @@
+ROGUE TD — WINDOWS DEVELOPMENT BUILD
+
+1. Extract the entire ZIP into a folder you can write to.
+2. Double-click RogueTD.exe. No Python installation is required.
+3. Keep the extracted folder if you want to retain saves and local scores.
+
+This is a development preview, not a stable release. Windows may display a
+SmartScreen warning because the executable is not digitally signed.
+Only download from the official repository:
+https://github.com/layoung3/TowerDefense/releases
+
+CONTROLS
+Menu: Up/Down, Enter, Left/Right for map type, D for difficulty.
+1-7: select tower   Left click: build/select   Right click: sell
+Space: start wave   U: upgrade   R: unlock
+T: targeting   Y: priority   F: 1x/2x speed
+S: save   Esc: menu   M: reroll before building or starting combat
+D: change difficulty on the leaderboard screen.
+
+Saved runs and local leaderboard records are written beside the executable.
+The original v1.5.9 game and its saves are not modified.
+
+Developers can run RogueTD.exe --debug from a terminal for unranked testing.
+
+See BUILD-INFO.txt for the exact source commit. The game source is MIT
+licensed; bundled third-party components retain their own licenses.

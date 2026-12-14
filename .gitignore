@@ -21,3 +21,5 @@ td_leaderboards.json
 
 rogue_td_leaderboards.json
 rogue_td_leaderboards.json.*.tmp
+
+/.package-build/

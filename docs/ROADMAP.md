@@ -35,3 +35,5 @@ Keep the existing game features as a foundation. Build on the development branch
 ## Release gates
 
 Preserve a known-good baseline, test each checkpoint, review playable builds, then merge approved milestones into main. CP00/CP01 intentionally do not fix existing gameplay bugs. No automatic merge or main updates.
+
+CP02C adds qualified portable Windows development builds to GitHub Releases before CP03. Advance packaging at playable milestones.

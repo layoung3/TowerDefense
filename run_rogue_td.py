@@ -1,0 +1,80 @@
+"""Portable executable entry point; source development uses python -m rogue_td."""
+
+import json
+import os
+import sys
+import tempfile
+from pathlib import Path
+
+
+def smoke_test(receipt):
+    """Exercise the bundled game in isolation without touching player saves."""
+    os.environ["SDL_VIDEODRIVER"] = "dummy"
+    os.environ["SDL_AUDIODRIVER"] = "dummy"
+    os.environ["PYGAME_HIDE_SUPPORT_PROMPT"] = "1"
+
+    import pygame
+    from rogue_td.config import VERSION
+    from rogue_td.game import RogueTD
+
+    receipt = Path(receipt).resolve()
+    previous = Path.cwd()
+    with tempfile.TemporaryDirectory() as directory:
+        os.chdir(directory)
+        try:
+            game = RogueTD()
+            game.draw_menu()
+            game.new_run("Single Path")
+            game.selected_tkey = "arrow"
+            x, y = next(
+                (x, y) for y, row in enumerate(game.run.grid)
+                for x, tile in enumerate(row) if tile == 2
+            )
+            game.place_tower(x, y)
+            game.start_wave()
+            for _ in range(3000):
+                game.update_game(0.1)
+                if game.run.wave > 1:
+                    break
+            if game.run.wave != 2 or game.run.lives <= 0:
+                raise RuntimeError("Packaged first-wave simulation did not finish")
+            game.draw_game()
+            if not game.save_run():
+                raise RuntimeError("Packaged save failed")
+            restored = RogueTD()
+            if restored.run is None or restored.run.wave != 2:
+                raise RuntimeError("Packaged load failed")
+            restored.continue_run()
+            pygame.event.clear()
+            pygame.event.post(pygame.event.Event(pygame.QUIT))
+            restored.run_loop()
+            result = {
+                "version": VERSION,
+                "frozen": bool(getattr(sys, "frozen", False)),
+                "wave_completed": 1,
+                "save_restored": True,
+                "clean_exit": not restored.running,
+            }
+        finally:
+            pygame.quit()
+            os.chdir(previous)
+    receipt.write_text(json.dumps(result, indent=2), encoding="utf-8")
+
+
+def main():
+    if len(sys.argv) == 3 and sys.argv[1] == "--smoke-test":
+        smoke_test(sys.argv[2])
+        return
+
+    # A portable build keeps saves next to the executable regardless of the
+    # working directory used by a shortcut or by File Explorer.
+    if getattr(sys, "frozen", False):
+        os.chdir(Path(sys.executable).resolve().parent)
+
+    from rogue_td.game import main as game_main
+
+    game_main()
+
+
+if __name__ == "__main__":
+    main()
