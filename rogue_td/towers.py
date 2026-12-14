@@ -38,8 +38,10 @@ class TowerMixin:
             self.log(f"Not enough coins for {spec.name} (need {cost}).")
             return
         r.coins -= cost
-        idx = 1 + sum((1 for t in r.towers if t.tkey == self.selected_tkey))
-        tw = Tower(self.selected_tkey, gx, gy, label_idx=idx)
+        idx = 1 + max((t.label_idx for t in r.towers
+                       if t.tkey == self.selected_tkey), default=0)
+        tw = Tower(self.selected_tkey, gx, gy, label_idx=idx, id=r.next_tower_id)
+        r.next_tower_id += 1
         r.towers.append(tw)
         self.log(f"Placed {spec.name} #{idx} ({cost})")
 

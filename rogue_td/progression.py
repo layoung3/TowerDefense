@@ -46,15 +46,18 @@ class ProgressionMixin:
         sel: Tower = r.ui_data["tower"]
         cost = r.ui_data["cost"]
         opts = r.ui_data["options"]
-        if key_idx >= len(opts):
+        if not 0 <= key_idx < len(opts):
             return
         if r.coins < cost:
             self.log(f"Need {cost} coins")
             r.ui_mode = "none"
             r.ui_data.clear()
             return
-        r.coins -= cost
         tag = opts[key_idx][1]
+        if tag == "crit" and sel.crit_chance >= 0.5:
+            self.log("Critical chance upgrade is already at its cap.")
+            return
+        r.coins -= cost
         if tag == "dmg":
             sel.dmg_mod += 0.1
             self.log("+10% damage applied")

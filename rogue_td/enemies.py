@@ -59,8 +59,9 @@ class EnemyMixin:
             etype=g.etype,
             boss=g.boss,
             armor=g.armor,
-            id=len(r.enemies) + r.wave * 1000,
+            id=r.next_enemy_id,
         )
+        r.next_enemy_id += 1
         e.tag_fast = g.etype in ("runner", "swarm")
         e.tag_swarm = g.etype == "swarm"
         e.path_goal = self.enemy_to_exit(e)
@@ -78,19 +79,19 @@ class EnemyMixin:
             if still_left:
                 r.next_spawn_t = now + self.spawn_gap_for_wave(r.wave)
         for e in r.enemies[:]:
+            # Status effects use simulation time, including the partial final tick.
             if e.dots:
-                e.dots = [(dps, until) for dps, until in e.dots if until > now]
-                total_dps = sum((dps for dps, until in e.dots))
-                if total_dps > 0:
-                    dmg = total_dps * dt
-                    e.hp -= dmg
-                    self.spawn_text(
-                        *self.enemy_center(e), f"{int(dmg)}", (180, 255, 140)
-                    )
-                    if e.hp <= 0:
-                        r.enemies.remove(e)
-                        continue
-            slow_mod = 0.6 if e.slow_until > now and (not e.boss) else 1.0
+                for effect in e.dots:
+                    duration = max(0.0, min(now, effect.until)
+                                   - max(now - dt, effect.applied_at))
+                    if duration:
+                        self.apply_poison_damage(e, effect, effect.dps * duration)
+                        if e.hp <= 0:
+                            break
+                if e.hp <= 0:
+                    continue
+                e.dots = [effect for effect in e.dots if effect.until > now]
+            slow_mod = 1.0 - e.slow_amount if e.slow_until > now and not e.boss else 1.0
             spd = e.speed * slow_mod
             e.progress += spd * dt
             while e.progress >= 1.0:
@@ -106,6 +107,7 @@ class EnemyMixin:
                 r.lives -= 1
                 if r.lives <= 0:
                     self.end_run()
+                    return
         if (
             r.phase == COMBAT
             and all((gr.count <= 0 for gr in r.spawn_groups))

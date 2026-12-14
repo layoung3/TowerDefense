@@ -322,7 +322,7 @@ class RenderingMixin:
             if spec.splash > 0:
                 traits.append(f"Splash {spec.splash}")
             if spec.slow > 0:
-                traits.append(f"Slow {int(spec.slow * 100)}%")
+                traits.append(f"Slow {round(min(0.9, spec.slow + rel.get('frost_slow', 0.0)) * 100)}%")
             if spec.key == "poison":
                 traits.append("Damage over time")
             if spec.key == "chain":

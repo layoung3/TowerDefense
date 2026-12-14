@@ -50,12 +50,22 @@ class Tower:
     target_mode: str = "First"
     prio: str = "None"
     label_idx: int = 0
+    id: int = 0
+    kills: int = 0
 
     def base_stats(self, spec: "TowerSpec"):
         dmg = spec.dmg * (1.0 + 0.15 * (self.level - 1) + self.dmg_mod)
         rof = spec.rof * (1.0 + 0.1 * (self.level - 1) + self.rof_mod)
         rng = spec.rng + self.rng_mod
         return (dmg, rof, rng)
+
+
+@dataclass
+class PoisonEffect:
+    dps: float
+    until: float
+    tower_id: int
+    applied_at: float
 
 
 @dataclass
@@ -69,10 +79,11 @@ class Enemy:
     boss: bool = False
     armor: float = 0.0
     slow_until: float = 0.0
+    slow_amount: float = 0.0
     path_goal: Tuple[int, int] = (0, 0)
     progress: float = 0.0
     id: int = 0
-    dots: List[Tuple[float, float]] = field(default_factory=list)
+    dots: List[PoisonEffect] = field(default_factory=list)
     tag_fast: bool = False
     tag_swarm: bool = False
 
@@ -146,3 +157,6 @@ class RunState:
     relics: Dict[str, float] = field(default_factory=dict)
     # Combat time advances only while a wave is running.
     sim_time: float = 0.0
+    next_tower_id: int = 1
+    next_enemy_id: int = 1
+    ranked: bool = True

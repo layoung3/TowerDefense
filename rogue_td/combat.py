@@ -4,6 +4,7 @@ import random
 from .models import (
     Tower,
     Enemy,
+    PoisonEffect,
 )
 
 
@@ -55,6 +56,9 @@ class CombatMixin:
         r = self.run
         r.coins += 5 + r.wave // 3 + int(r.relics.get("coin_kill", 0.0))
         r.score += 3 + r.wave // 2
+        if t is None:
+            return
+        t.kills += 1
         t.xp += 1.0
         self.spawn_text(
             *self.enemy_center(self._dummy_enemy_for_pos(t.gx, t.gy)),
@@ -76,30 +80,44 @@ class CombatMixin:
     def _register_hit(self, t: Tower, count: int = 1):
         t.hits += count
 
+    def _apply_damage(self, target, amount, tower, color):
+        """Credit actual health removed and award each kill exactly once."""
+        if target.hp <= 0:
+            return
+        damage = min(target.hp, max(0.0, amount))
+        target.hp -= damage
+        if tower is not None:
+            tower.dmg_done += damage
+        if damage >= 1 or target.hp <= 0:
+            self.spawn_text(*self.enemy_center(target), f"{damage:.0f}", color)
+        if target.hp <= 0:
+            self.run.enemies.remove(target)
+            self.on_kill(tower, self.specs[tower.tkey] if tower is not None else None)
+
+    def apply_poison_damage(self, target, effect, amount):
+        # Poison bypasses armor as before. Sold towers cannot credit replacements.
+        tower = next((t for t in self.run.towers if t.id == effect.tower_id), None)
+        self._apply_damage(target, amount, tower, (180, 255, 140))
+
     def deal_damage(self, t, target, amount, spec, splash=False):
+        if target.hp <= 0:
+            return
         if not splash:
             radius = 5 if spec.key == "cannon" else 3
             self.spawn_projectile(t, target, spec.color, radius=radius)
         eff = amount * (1.0 - min(0.8, target.armor * (1.0 - t.armor_pierce) / 10.0))
-        target.hp -= eff
-        t.dmg_done += max(0.0, min(eff, target.hp + eff))
-        self.spawn_text(
-            *self.enemy_center(target),
-            f"{int(eff)}",
-            (255, 220, 220) if not splash else (255, 200, 160),
-        )
         self._register_hit(t, 1)
-        slow_amt = spec.slow
+        self._apply_damage(target, eff, t, (255, 200, 160) if splash else (255, 220, 220))
+
+        # Frost slows normal enemies; bosses retain their existing immunity.
+        slow = spec.slow
         if spec.key == "frost":
-            slow_amt = min(0.9, slow_amt + self.run.relics.get("frost_slow", 0.0))
-        if slow_amt > 0 and (not splash) and (not target.boss):
+            slow = min(0.9, slow + self.run.relics.get("frost_slow", 0.0))
+        if slow > 0 and not splash and not target.boss and target.hp > 0:
+            if target.slow_until <= self.run.sim_time:
+                target.slow_amount = 0.0
+            target.slow_amount = max(target.slow_amount, slow)
             target.slow_until = self.run.sim_time + 1.1
-        if target.hp <= 0:
-            try:
-                self.run.enemies.remove(target)
-            except:
-                pass
-            self.on_kill(t, spec)
 
     def tick_towers(self, dt):
         r = self.run
@@ -115,7 +133,6 @@ class CombatMixin:
                 key = t.tkey
                 # Tower: Cannon — splash damage
                 if key == "cannon" and spec.splash > 0:
-                    hits = 0
                     for e in r.enemies[:]:
                         if abs(e.gx - target.gx) + abs(e.gy - target.gy) <= spec.splash:
                             self.deal_damage(
@@ -125,9 +142,6 @@ class CombatMixin:
                                 spec,
                                 splash=e is not target,
                             )
-                            hits += 1
-                    if hits > 1:
-                        self._register_hit(t, hits - 1)
                 # Tower: Poison — damage over time
                 elif key == "poison":
                     self.deal_damage(
@@ -141,7 +155,8 @@ class CombatMixin:
                         + 1.0 * t.poison_bonus
                         + self.run.relics.get("poison_potency", 0.0)
                     )
-                    target.dots.append((dot, now + 2.5))
+                    if target.hp > 0:
+                        target.dots.append(PoisonEffect(dot, now + 2.5, t.id, now))
                 # Tower: Chain — bouncing attacks
                 elif key == "chain":
                     extra = int(self.run.relics.get("chain_bounce", 0.0))
@@ -149,7 +164,6 @@ class CombatMixin:
                     victim = target
                     dealt_first = False
                     visited = set()
-                    local_hits = 0
                     while remaining > 0 and victim:
                         self.deal_damage(
                             t, victim, dmg * (0.85 if dealt_first else 1.0), spec
@@ -157,7 +171,6 @@ class CombatMixin:
                         visited.add(victim.id)
                         dealt_first = True
                         remaining -= 1
-                        local_hits += 1
                         nxt = None
                         bestd = 1000000000.0
                         for e in r.enemies:
@@ -168,8 +181,6 @@ class CombatMixin:
                                 bestd = d
                                 nxt = e
                         victim = nxt
-                    if local_hits > 1:
-                        self._register_hit(t, local_hits - 1)
                 # Tower: Sniper — critical strikes
                 elif key == "sniper":
                     crit = random.random() < 0.12 + t.crit_chance + self.run.relics.get(

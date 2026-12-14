@@ -15,7 +15,7 @@ import pygame
 
 from rogue_td.config import ALL_MODES, BUILD, COMBAT, SAVE_PATH
 from rogue_td.game import RogueTD
-from rogue_td.models import Enemy, SpawnGroup
+from rogue_td.models import Enemy, PoisonEffect, SpawnGroup, Tower
 from rogue_td.pathfinding import bfs_next_step
 
 
@@ -104,8 +104,9 @@ class GameTests(unittest.TestCase):
         # Include a live status effect in the saved state.
         if not run.enemies:
             self.game.spawn_enemy(0, SpawnGroup("grunt", 1, 20, 1))
-        run.enemies[0].dots = [(1.0, run.sim_time + 2)]
+        run.enemies[0].dots = [PoisonEffect(1.0, run.sim_time + 2, tower.id, run.sim_time)]
         run.enemies[0].slow_until = run.sim_time + 1
+        run.enemies[0].slow_amount = 0.45
         self.assertTrue(self.game.save_run())
         self.assertFalse(Path("td_save.json").exists())
         restored = RogueTD()
@@ -156,3 +157,53 @@ class GameTests(unittest.TestCase):
         pygame.event.post(pygame.event.Event(pygame.QUIT))
         self.game.run_loop()
         self.assertFalse(self.game.running)
+
+    def test_poison_rewards_and_exact_damage_credit(self):
+        run = self.new_run()
+        tower = Tower("poison", 1, 1, id=1)
+        run.towers = [tower]
+        self.game.spawn_enemy(0, SpawnGroup("grunt", 1, 3, 0))
+        enemy = run.enemies[0]
+        coins, score = run.coins, run.score
+        enemy.dots = [PoisonEffect(2.0, 2.5, 1, 0)]
+        run.sim_time = 1.0
+        self.game.tick_enemies(1.0)
+        self.assertAlmostEqual(enemy.hp, 1.0)
+        run.sim_time = 2.0
+        self.game.tick_enemies(1.0)
+        self.assertNotIn(enemy, run.enemies)
+        self.assertEqual((tower.kills, tower.xp, tower.hits), (1, 1, 0))
+        self.assertAlmostEqual(tower.dmg_done, 3)
+        self.assertEqual((run.coins - coins, run.score - score), (5, 3))
+
+    def test_frost_relic_and_boss_immunity(self):
+        run = self.new_run()
+        run.relics["frost_slow"] = 0.10
+        tower = Tower("frost", 1, 1)
+        for boss in (False, True):
+            self.game.spawn_enemy(0, SpawnGroup("boss" if boss else "grunt",
+                                                1, 100, 1, boss=boss))
+            enemy = run.enemies[-1]
+            self.game.deal_damage(tower, enemy, 1, self.game.specs["frost"])
+            self.assertAlmostEqual(enemy.slow_amount, 0 if boss else 0.55)
+        run.sim_time = 0.5
+        self.game.tick_enemies(0.5)
+        self.assertAlmostEqual(run.enemies[0].progress, 0.225)
+        self.assertAlmostEqual(run.enemies[1].progress, 0.5)
+
+    def test_multi_target_hits_and_unique_enemy_ids(self):
+        for kind in ("cannon", "chain"):
+            run = self.new_run()
+            sx, sy = run.starts[0]
+            tower = Tower(kind, sx, sy, id=1)
+            run.towers = [tower]
+            for _ in range(3):
+                self.game.spawn_enemy(0, SpawnGroup("grunt", 1, 100, 0))
+            removed_id = run.enemies.pop(0).id
+            self.game.spawn_enemy(0, SpawnGroup("grunt", 1, 100, 0))
+            ids = [e.id for e in run.enemies]
+            self.assertEqual(len(ids), len(set(ids)))
+            self.assertNotIn(removed_id, ids)
+            self.game.tick_towers(0.1)
+            self.assertEqual(tower.shots, 1)
+            self.assertEqual(tower.hits, 3 if kind == "cannon" else 2)

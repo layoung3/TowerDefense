@@ -11,7 +11,7 @@ from .config import (
     ALL_MODES, BUILD, COMBAT, DIFFICULTIES, GRID_H, GRID_W,
     LEADERBOARD_PATH, SAVE_PATH, SAVE_SCHEMA, VERSION,
 )
-from .models import Enemy, RunState, SpawnGroup, Tower
+from .models import Enemy, PoisonEffect, RunState, SpawnGroup, Tower
 
 
 def _json_value(value):
@@ -61,12 +61,28 @@ def _encode_run(run):
     return payload
 
 
+def _migrate_schema_two(payload):
+    """Preserve CP02A progress; old poison sources and ranking cannot be proven."""
+    data = dict(payload)
+    data["towers"] = [{**t, "id": index} for index, t in enumerate(data["towers"], 1)]
+    data["enemies"] = [
+        {**e, "id": index, "slow_amount": 0.4,
+         "dots": [{"dps": dps, "until": until, "tower_id": 0,
+                   "applied_at": data["sim_time"]} for dps, until in e["dots"]]}
+        for index, e in enumerate(data["enemies"], 1)
+    ]
+    data["next_tower_id"] = len(data["towers"]) + 1
+    data["next_enemy_id"] = len(data["enemies"]) + 1
+    data["ranked"] = False
+    return data
+
+
 def _decode_run(payload):
     data = dict(payload)
     data["towers"] = [Tower(**item) for item in data["towers"]]
     data["enemies"] = [
         Enemy(**{**item, "path_goal": tuple(item["path_goal"]),
-                 "dots": [tuple(dot) for dot in item["dots"]]})
+                 "dots": [PoisonEffect(**dot) for dot in item["dots"]]})
         for item in data["enemies"]
     ]
     data["spawn_groups"] = [SpawnGroup(**item) for item in data["spawn_groups"]]
@@ -114,9 +130,14 @@ class PersistenceMixin:
     def load_save_if_exists(self):
         try:
             data = _read_json(SAVE_PATH)
-            if data["schema"] != SAVE_SCHEMA:
+            schema = data["schema"]
+            if schema == 2:
+                payload = _migrate_schema_two(data["run"])
+            elif schema == SAVE_SCHEMA:
+                payload = data["run"]
+            else:
                 raise ValueError("Unsupported save schema")
-            run = _decode_run(data["run"])
+            run = _decode_run(payload)
             selected = data.get("selected_tkey")
             if selected is not None and selected not in self.specs:
                 raise ValueError("Unknown selected tower")
