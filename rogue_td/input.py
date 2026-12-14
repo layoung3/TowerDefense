@@ -38,14 +38,18 @@ class InputMixin:
                     self.running = False
 
     def handle_leader_event(self, ev):
-        if ev.type == pygame.KEYDOWN and ev.key == pygame.K_ESCAPE:
-            self.state = "menu"
+        if ev.type == pygame.KEYDOWN:
+            if ev.key == pygame.K_ESCAPE:
+                self.state = "menu"
+            elif ev.key == pygame.K_d:
+                self.diff_sel = (self.diff_sel + 1) % len(DIFFICULTIES)
 
     def handle_name_event(self, ev):
         if ev.type == pygame.KEYDOWN:
             if ev.key == pygame.K_RETURN:
                 name = self.run.name_entry.strip() or "Anonymous"
-                self.add_leader(self.run.mode, name, self.run.wave)
+                if self.run.ranked and not self.debug:
+                    self.add_leader(self.run.mode, name, self.run.wave, self.run.difficulty)
                 self.clear_save()
                 self.run = None
                 self.state = "menu"
@@ -125,14 +129,23 @@ class InputMixin:
                 if self.save_run():
                     self.log("Saved.")
             elif ev.key == pygame.K_m and r.phase == BUILD:
+                # Free rerolls are allowed before any investment; later rerolls are debug-only.
+                if r.wave != 1 or r.next_tower_id > 1 or r.score or r.sim_time:
+                    if not self.debug:
+                        self.log("Reroll is only available before the first wave or tower.")
+                        return
+                    r.ranked = False
                 grid, starts, exits = self.new_map(r.mode)
                 r.grid = grid
                 r.starts = starts
                 r.exits = exits
                 r.towers.clear()
                 r.enemies.clear()
+                self.ftexts.clear()
+                self.projectiles.clear()
                 self.log("Map rerolled.")
-            elif ev.key == pygame.K_0 and r.phase == BUILD:
+            elif ev.key == pygame.K_0 and r.phase == BUILD and self.debug:
+                r.ranked = False
                 r.wave = 50
                 r.enemies.clear()
                 r.spawn_groups.clear()

@@ -291,7 +291,11 @@ class RenderingMixin:
                 self.screen.blit(self.font_small.render(line, True, COL_TEXT), (x, y))
                 y += 18
             y += 6
-        controls = "1-7 select | T targeting | Y priority | U upgrade | R unlock | M reroll map | 0 test wave 50 | SPACE start | RMB sell | F toggle 2x | S save | ESC menu"
+        controls = "1-7 select | T targeting | Y priority | U upgrade | R unlock | M reroll map | SPACE start | RMB sell | F toggle 2x | S save | ESC menu"
+        if self.debug:
+            controls += " | 0 test wave 50"
+        if not r.ranked:
+            controls += " | Unranked run"
         for line in self._wrap(controls, self.font_small, wrap):
             self.screen.blit(self.font_small.render(line, True, COL_TEXT), (x, y))
             y += 18
@@ -628,11 +632,11 @@ class RenderingMixin:
         self.screen.fill(COL_BG)
         cx, cy = (SCREEN_W // 2, 120)
         self.screen.blit(
-            self.font_big.render("Leaderboards", True, COL_TEXT), (cx - 140, 40)
+            self.font_big.render(f"Leaderboards — {DIFFICULTIES[self.diff_sel]}", True, COL_TEXT), (cx - 140, 40)
         )
         for m in ALL_MODES:
             self.screen.blit(self.font_big.render(m, True, COL_TEXT), (80, cy - 24))
-            board = self.get_board(m)
+            board = self.get_board(m, DIFFICULTIES[self.diff_sel])
             for i, e in enumerate(board[:10]):
                 line = f"{i + 1:2d}. {e['name'][:12]:12s} — Wave {e['score']}"
                 self.screen.blit(
@@ -640,7 +644,7 @@ class RenderingMixin:
                 )
             cy += 260
         self.screen.blit(
-            self.font.render("ESC to return", True, COL_TEXT), (40, SCREEN_H - 40)
+            self.font.render("D: change difficulty | ESC to return", True, COL_TEXT), (40, SCREEN_H - 40)
         )
 
     def draw_name_entry(self):
@@ -654,14 +658,14 @@ class RenderingMixin:
             (cx - 120, cy - 100),
         )
         self.screen.blit(
-            self.font.render("Enter your name:", True, COL_TEXT), (cx - 120, cy - 40)
+            self.font.render("Enter your name:" if self.run.ranked else "Unranked run", True, COL_TEXT), (cx - 120, cy - 40)
         )
         self.screen.blit(
             self.font_big.render(self.run.name_entry, True, (120, 180, 255)),
             (cx - 120, cy),
         )
         self.screen.blit(
-            self.font.render("Press ENTER to submit", True, COL_TEXT),
+            self.font.render("Press ENTER to submit" if self.run.ranked else "Press ENTER to return", True, COL_TEXT),
             (cx - 120, cy + 40),
         )
 

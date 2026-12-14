@@ -1,5 +1,6 @@
 """Game initialization, state transitions and main loop."""
 
+import argparse
 import pygame
 from typing import (
     List,
@@ -48,7 +49,7 @@ class RogueTD(
 ):
     """Game initialization, state transitions and main loop."""
 
-    def __init__(self):
+    def __init__(self, debug=False):
         pygame.init()
         self.screen = pygame.display.set_mode((SCREEN_W, SCREEN_H))
         pygame.display.set_caption(VERSION)
@@ -57,6 +58,7 @@ class RogueTD(
         self.font_small = pygame.font.SysFont("consolas", 16)
         self.font_big = pygame.font.SysFont("consolas", 28)
         self.running = True
+        self.debug = debug
         self._route_cache = None
         self.state = "menu"
         self.menu_sel = 0
@@ -99,6 +101,7 @@ class RogueTD(
         lives = {"Easy": 30, "Normal": 20, "Hard": 15}[diff]
         self.run = RunState(
             mode=mode,
+            ranked=not self.debug,
             difficulty=diff,
             coins=base_coins,
             lives=lives,
@@ -121,6 +124,8 @@ class RogueTD(
 
     def continue_run(self):
         if self.run:
+            if self.debug:
+                self.run.ranked = False
             self.state = "game"
 
     def end_run(self):
@@ -189,4 +194,6 @@ class RogueTD(
 
 
 def main():
-    RogueTD().run_loop()
+    parser = argparse.ArgumentParser(description="Rogue TD")
+    parser.add_argument("--debug", action="store_true", help="Enable unranked development controls")
+    RogueTD(debug=parser.parse_args().debug).run_loop()

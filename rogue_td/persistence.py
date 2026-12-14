@@ -149,6 +149,8 @@ class PersistenceMixin:
             self.log("Save could not be loaded; file retained.")
             return False
         self.run = run
+        if self.debug:
+            run.ranked = False
         self.selected_tkey = selected
         self.ftexts.clear()
         self.projectiles.clear()
@@ -169,15 +171,21 @@ class PersistenceMixin:
         except (OSError, ValueError, TypeError):
             return {}
 
-    def add_leader(self, mode, name, score):
+    def add_leader(self, mode, name, score, difficulty):
         board = self._read_board()
-        entries = board.setdefault(mode, [])
+        key = f"{mode}:{difficulty}"
+        entries = self.get_board(mode, difficulty)
         entries.append({"name": name, "score": score, "ts": int(time.time())})
-        board[mode] = sorted(entries, key=lambda e: e["score"], reverse=True)[:20]
+        board[key] = sorted(entries, key=lambda e: e["score"], reverse=True)[:20]
         try:
             _write_json(LEADERBOARD_PATH, board)
         except OSError:
             self.log("Leaderboard could not be saved.")
 
-    def get_board(self, mode):
-        return self._read_board().get(mode, [])
+    def get_board(self, mode, difficulty):
+        entries = self._read_board().get(f"{mode}:{difficulty}", [])
+        if not isinstance(entries, list):
+            return []
+        return [e for e in entries if isinstance(e, dict)
+                and isinstance(e.get("name"), str)
+                and type(e.get("score")) is int and e["score"] > 0]

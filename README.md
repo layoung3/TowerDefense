@@ -14,7 +14,7 @@ python -m pip install -r requirements.txt
 python -m rogue_td
 ```
 
-Menu: arrow keys, Enter, D for difficulty. Game: 1–7 select towers, left click to build/select, right click to sell, Space starts a wave, U upgrades, R unlocks, T/Y target/priority, F speed, S save, Esc menu. M rerolls the map; 0 is a legacy debug shortcut. These shortcuts are preserved for baseline comparison, not final design.
+Menu: arrow keys, Enter, D for difficulty. Game: 1–7 select towers, left click to build/select, right click to sell, Space starts a wave, U upgrades, R unlocks, T/Y target/priority, F speed, S save, Esc menu. M rerolls before the first wave or tower placement. Launch with `python -m rogue_td --debug` for unranked testing, including the 0 shortcut to wave 50. In leaderboards, D switches difficulty.
 
 ## Testing and legacy comparison
 
@@ -22,6 +22,6 @@ Menu: arrow keys, Enter, D for difficulty. Game: 1–7 select towers, left click
 python -m unittest discover -s tests -v
 ```
 
-The tests exercise representative game behavior and save/load integrity using headless Pygame. Install the dependencies before testing. To run the untouched original, use `python rogue_td_update_v1_5_9.py`. The modular game now uses `rogue_td_save.json` with a versioned save format; the original `td_save.json` remains untouched and can still be opened by the original program. The legacy leaderboard file is shared until its CP02 integrity update.
+The tests exercise representative game behavior and save/load integrity using headless Pygame. Install the dependencies before testing. To run the untouched original, use `python rogue_td_update_v1_5_9.py`. The modular game now uses `rogue_td_save.json` with a versioned save format; the original `td_save.json` remains untouched and can still be opened by the original program. The new leaderboard file is `rogue_td_leaderboards.json`, separated by map mode and difficulty. Old leaderboard data remains untouched. CP02A schema-2 saves migrate as unranked because their debug history and poison sources cannot be verified.
 
 Development: [contributing](CONTRIBUTING.md) · [architecture](docs/ARCHITECTURE.md) · [roadmap](docs/ROADMAP.md) · [baseline](docs/BASELINE.md). MIT license applies to the original repository.

@@ -227,3 +227,26 @@ class GameTests(unittest.TestCase):
         previous = self.game.routes()
         run.grid = [row[:] for row in run.grid]
         self.assertIsNot(previous, self.game.routes())
+
+    def test_debug_and_ranked_leaderboards(self):
+        run = self.new_run()
+        jump = pygame.event.Event(pygame.KEYDOWN, key=pygame.K_0)
+        self.game.handle_game_event(jump)
+        self.assertEqual(run.wave, 1)
+        self.game.debug = True
+        self.game.handle_game_event(jump)
+        self.assertEqual(run.wave, 50)
+        self.assertFalse(run.ranked)
+        self.game.end_run()
+        enter = pygame.event.Event(pygame.KEYDOWN, key=pygame.K_RETURN)
+        self.game.handle_name_event(enter)
+        self.assertEqual(self.game.get_board("Single Path", "Normal"), [])
+        self.game.debug = False
+        run = self.new_run()
+        run.wave = 7
+        self.game.end_run()
+        self.game.handle_name_event(enter)
+        self.assertEqual(self.game.get_board("Single Path", "Normal")[0]["score"], 7)
+        self.assertEqual(self.game.get_board("Single Path", "Hard"), [])
+        self.assertFalse(Path("td_leaderboards.json").exists())
+        self.game.draw_leaderboards()
