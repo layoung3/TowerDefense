@@ -3,6 +3,7 @@
 import pygame
 from .tower_menu import menu_options, menu_layout
 from .account import LOADOUT_LIMIT
+from .tower_catalog import LEGACY_TOWERS
 from .config import (
     SCREEN_W,
     SIDEBAR_W,
@@ -81,8 +82,11 @@ class InputMixin:
                     self.new_run(ALL_MODES[self.mode_sel], self.loadout_draft)
                 else:
                     self.state = "menu"
-            elif pygame.K_1 <= ev.key <= pygame.K_7:
-                key = list(self.specs)[ev.key - pygame.K_1]
+            elif pygame.K_1 <= ev.key <= pygame.K_9 or ev.key == pygame.K_0:
+                index = 9 if ev.key == pygame.K_0 else ev.key - pygame.K_1
+                if index >= len(self.specs):
+                    return
+                key = list(self.specs)[index]
                 if pygame.key.get_mods() & pygame.KMOD_SHIFT:
                     if self.purchase_tower(key):
                         self.loadout_status = f"{self.specs[key].name} permanently unlocked."
@@ -251,7 +255,7 @@ class InputMixin:
                     pygame.K_6: 5,
                     pygame.K_7: 6,
                 }[ev.key]
-                order = list(self.specs) if r.legacy_loadout else r.loadout
+                order = LEGACY_TOWERS if r.legacy_loadout else r.loadout
                 if idx < len(order) and r.unlocked.get(order[idx], False):
                     self.selected_tkey = order[idx]
                     for tower in r.towers:

@@ -24,6 +24,7 @@ from .models import (
 
 
 from .account import AccountMixin, LOADOUT_LIMIT
+from .tower_catalog import TOWER_SPECS, TOWER_SHORT
 from .maps import MapMixin
 from .persistence import PersistenceMixin
 from .waves import WaveMixin
@@ -73,29 +74,8 @@ class RogueTD(
         self._last_log = ""
         self.ftexts: List[FloatingText] = []
         self.projectiles: List[Projectile] = []
-        # Tower catalog: cost, damage, attacks per second, range, and special traits.
-        self.specs = {
-            "arrow": TowerSpec("arrow", "Arrow", 50, 9, 1.3, 4, (100, 190, 255)),
-            "cannon": TowerSpec(
-                "cannon", "Cannon", 90, 22, 0.40, 6, (220, 170, 90), splash=2
-            ),
-            "frost": TowerSpec(
-                "frost", "Frost", 60, 5, 0.9, 4, (160, 220, 255), slow=0.45
-            ),
-            "storm": TowerSpec("storm", "Storm", 110, 6, 2.2, 5, (200, 120, 240)),
-            "poison": TowerSpec("poison", "Poison", 70, 3, 1.0, 4, (120, 220, 120)),
-            "chain": TowerSpec("chain", "Chain", 120, 5, 1.6, 4, (200, 200, 120)),
-            "sniper": TowerSpec("sniper", "Sniper", 140, 28, 0.35, 7, (220, 120, 160)),
-        }
-        self.short = {
-            "arrow": "A",
-            "cannon": "C",
-            "frost": "F",
-            "storm": "S",
-            "poison": "P",
-            "chain": "Ch",
-            "sniper": "Sn",
-        }
+        self.specs = dict(TOWER_SPECS)
+        self.short = dict(TOWER_SHORT)
         self.run: Optional[RunState] = None
         self.loadout_draft = []
         self.loadout_status = ""

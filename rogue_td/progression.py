@@ -2,6 +2,7 @@
 
 import random
 from .targeting import TARGET_MODES, PRIORITIES
+from .tower_catalog import SUPPORT_RANGE_CAP, MINT_KILL_UPGRADE_CAP, BEACON_UPGRADE_CAP
 from collections import (
     defaultdict,
 )
@@ -28,7 +29,15 @@ class ProgressionMixin:
             ("[2] +10% Fire Rate", "rof", +0.1),
             ("[3] +1 Range", "rng", +1),
         ]
-        if sel.tkey == "poison":
+        if sel.tkey == "mint":
+            opts = [("[1] +1 gold per kill / +2 per wave", "income", 1),
+                    ("[2] +1 support range", "rng", 1)]
+        elif sel.tkey == "beacon":
+            opts = [("[1] +5% damage / +3% fire rate aura", "aura", 1),
+                    ("[2] +1 support range", "rng", 1)]
+        elif sel.tkey == "ballista":
+            opts.append(("[4] +10% armor penetration", "pierce", 0.1))
+        elif sel.tkey == "poison":
             opts.append(("[4] +1 Poison Potency", "pois", +1))
         elif sel.tkey == "chain":
             opts.append(("[4] +1 Chain Bounce", "bounce", +1))
@@ -56,8 +65,20 @@ class ProgressionMixin:
         if tag == "crit" and sel.crit_chance >= 0.5:
             self.log("Critical chance upgrade is already at its cap.")
             return
+        if ((tag == "income" and sel.income_upgrade >= MINT_KILL_UPGRADE_CAP)
+                or (tag == "aura" and sel.aura_upgrade >= BEACON_UPGRADE_CAP)
+                or (tag == "rng" and self.specs[sel.tkey].role != "attack" and self.support_range(sel) >= SUPPORT_RANGE_CAP)
+                or (tag == "pierce" and self.specs[sel.tkey].pierce + sel.armor_pierce >= 0.9 - 1e-9)):
+            self.log("Upgrade is already at its cap.")
+            return
         r.coins -= cost
-        if tag == "dmg":
+        if tag == "income":
+            sel.income_upgrade += 1
+        elif tag == "aura":
+            sel.aura_upgrade += 1
+        elif tag == "pierce":
+            sel.armor_pierce = min(0.9 - self.specs[sel.tkey].pierce, sel.armor_pierce + 0.1)
+        elif tag == "dmg":
             sel.dmg_mod += 0.1
             self.log("+10% damage applied")
         elif tag == "rof":
@@ -85,6 +106,9 @@ class ProgressionMixin:
         tower = next((t for t in run.towers if t.selected), None)
         if tower is None:
             self.log("Click a tower to select it first.")
+            return
+        if self.specs[tower.tkey].role != "attack":
+            self.log("Support towers do not target enemies.")
             return
         options = TARGET_MODES if kind == "targeting" else PRIORITIES
         value = tower.target_mode if kind == "targeting" else tower.prio

@@ -8,7 +8,8 @@ PROFILE_PATH = "rogue_td_profile.json"
 LOADOUT_LIMIT = 4
 STARTER_TOWERS = ("arrow", "cannon")
 TOWER_COSTS = {"arrow": 0, "cannon": 0, "frost": 1, "poison": 2,
-               "storm": 3, "chain": 4, "sniper": 5}
+               "storm": 3, "chain": 4, "sniper": 5,
+               "mint": 2, "beacon": 3, "ballista": 3}
 
 
 @dataclass

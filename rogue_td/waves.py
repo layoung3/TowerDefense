@@ -25,7 +25,7 @@ class WaveMixin:
         very_late_wave = max(0, wave - 75)
         speed_wave = min(wave, 50)
 
-        mid_wave = max(0, wave - 25)
+        mid_wave = max(0, wave - 15)
         count = max(
             6,
             5
@@ -34,7 +34,7 @@ class WaveMixin:
             + int(0.60 * math.sqrt(very_late_wave)),
         )
         hp_scale = (
-            1.0 + 0.095 * (wave - 1) + 0.0020 * mid_wave**2 + 0.0060 * late_wave**2
+            1.0 + 0.15 * (wave - 1) + 0.0020 * mid_wave**2 + 0.0060 * late_wave**2
         )
         hp = 14 * hp_scale * diff_mul
         spd = (1.02 + 0.02 * (speed_wave - 1)) * (0.95 + 0.05 * diff_mul)
@@ -83,7 +83,7 @@ class WaveMixin:
         boss = self.boss_for_wave(wave)
         if boss:
             spec = ENEMY_TYPES[boss]
-            groups.append(SpawnGroup(boss, 1, hp * spec.hp, spd * spec.speed,
+            groups.append(SpawnGroup(boss, 1, hp * spec.hp * 1.8, spd * spec.speed,
                                      spec.armor, boss=True))
         return groups
 
@@ -132,9 +132,11 @@ class WaveMixin:
         r.spawn_groups = [
             SpawnGroup(g.etype, g.count, g.hp, g.speed, g.armor, g.boss) for g in groups
         ]
-        # A new wave starts with all towers ready to fire.
+        # Towers present at wave start qualify for the Mint's completion payout.
+        # New towers built during this wave do not qualify until the next one.
         for tower in r.towers:
             tower.last_shot = -1e9
+            tower.placed_wave = min(tower.placed_wave, r.wave - 1)
         self.prepare_spawn_lanes()
         self.log(f"Wave {r.wave} begins!")
 
@@ -162,13 +164,14 @@ class WaveMixin:
         r.phase = BUILD
         r.spawn_lanes.clear()
         r.wave_clear_at = 0.0
-        base_reward = {"Easy": 95, "Normal": 90, "Hard": 85}[r.difficulty]
-        reward = base_reward + 12 * r.wave + int(8 * math.sqrt(r.wave))
-        r.coins += reward
+        base_reward = {"Easy": 70, "Normal": 60, "Hard": 55}[r.difficulty]
+        reward = base_reward + 8 * r.wave + int(5 * math.sqrt(r.wave))
+        mint_income = self.mint_wave_income()
+        r.coins += reward + mint_income
         r.score += 55 + 14 * r.wave
         just_cleared = r.wave
         r.wave += 1
-        self.log(f"Wave cleared! +{reward} coins" + (f" | +{tokens} boss tokens" if tokens else ""))
+        self.log(f"Wave cleared! +{reward} coins" + (f" | Mint +{mint_income}" if mint_income else "") + (f" | +{tokens} boss tokens" if tokens else ""))
         r.ui_data["pending_relic"] = boss_reward
         r.ui_data["boss_tokens"] = tokens
         r.boss_defeated = False

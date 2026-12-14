@@ -97,6 +97,12 @@ def _decode_run(payload):
     data["route_plan"] = [MapRoute(tuple(tuple(p) for p in route["points"]), route["weight"])
                           for route in data.get("route_plan", [])]
     run = RunState(**data)
+    if not isinstance(run.tower_purchases, dict) or any(type(n) is not int or n < 0 for n in run.tower_purchases.values()):
+        raise ValueError("Invalid tower purchase counts")
+    # Older saves lack historical purchase counts: retain known labels and prices.
+    for tower in run.towers:
+        run.tower_purchases[tower.tkey] = max(run.tower_purchases.get(tower.tkey, 0), tower.label_idx,
+                                             sum(t.tkey == tower.tkey for t in run.towers))
     if (
         run.mode not in ALL_MODES or run.difficulty not in DIFFICULTIES
         or run.phase not in (BUILD, COMBAT) or run.lives <= 0
@@ -165,7 +171,7 @@ class PersistenceMixin:
             schema = data["schema"]
             if schema == 2:
                 payload = _migrate_schema_two(data["run"])
-            elif schema in (3, 4, 5, 6, 7, SAVE_SCHEMA):
+            elif schema in (3, 4, 5, 6, 7, 8, SAVE_SCHEMA):
                 payload = data["run"]
             else:
                 raise ValueError("Unsupported save schema")

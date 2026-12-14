@@ -169,7 +169,7 @@ class GameTests(unittest.TestCase):
         self.assertNotIn(enemy, run.enemies)
         self.assertEqual((tower.kills, tower.xp, tower.hits), (1, 1, 0))
         self.assertAlmostEqual(tower.dmg_done, 3)
-        self.assertEqual((run.coins - coins, run.score - score), (5, 3))
+        self.assertEqual((run.coins - coins, run.score - score), (4, 3))
 
     def test_frost_relic_and_boss_immunity(self):
         run = self.new_run()
@@ -281,7 +281,7 @@ class GameTests(unittest.TestCase):
         self.assertTrue(restored.run.unlocked["frost"])
         self.assertEqual(restored.profile.currency, 0)
         self.assertTrue(restored.save_run())
-        self.assertEqual(json.loads(Path(SAVE_PATH).read_text())["schema"], 8)
+        self.assertEqual(json.loads(Path(SAVE_PATH).read_text())["schema"], 9)
 
     def test_poison_from_sold_tower_cannot_credit_replacement(self):
         run = self.new_run()
@@ -297,7 +297,7 @@ class GameTests(unittest.TestCase):
         run.sim_time = 1.0
         self.game.tick_enemies(1.0)
         self.assertNotIn(enemy, run.enemies)
-        self.assertEqual(run.coins - coins, 5)
+        self.assertEqual(run.coins - coins, 4)
         self.assertEqual((replacement.kills, replacement.xp, replacement.dmg_done), (0, 0, 0))
 
     def test_all_modes_through_bosses_modifiers_and_relic_wave(self):
@@ -314,8 +314,11 @@ class GameTests(unittest.TestCase):
                         for x, tile in enumerate(row) if tile == 2]
                 for wave in range(1, 16):
                     # Spend only earned coins. Prefer coverage of less defended tiles.
-                    while run.coins >= self.game.specs["arrow"].base_cost:
-                        kind = "cannon" if wave >= 4 and run.coins >= 90 else "arrow"
+                    while True:
+                        affordable = [k for k in ("arrow", "cannon") if run.coins >= self.game.purchase_cost(k)]
+                        if not affordable:
+                            break
+                        kind = "cannon" if wave >= 4 and "cannon" in affordable else affordable[0]
                         spec = self.game.specs[kind]
                         occupied = {(t.gx, t.gy) for t in run.towers}
                         available = [p for p in pads if p not in occupied]
@@ -540,7 +543,7 @@ class GameTests(unittest.TestCase):
         self.assertEqual(sum(g.count for g in restored.run.spawn_groups), remaining)
         validate_schedule(restored.run.spawn_lanes, restored.run.spawn_groups, len(run.starts))
         self.assertTrue(restored.save_run())
-        self.assertEqual(json.loads(Path(SAVE_PATH).read_text())["schema"], 8)
+        self.assertEqual(json.loads(Path(SAVE_PATH).read_text())["schema"], 9)
 
     def test_targeting_and_priority_menu_choices(self):
         run = self.new_run()
@@ -614,7 +617,7 @@ class GameTests(unittest.TestCase):
         self.assertEqual((skeleton.hp, skeleton.revives_left), (10, 0))
         self.assertFalse(run.fallen_skeletons)
         restored.deal_damage(run.towers[0], skeleton, 100, restored.specs["arrow"])
-        self.assertEqual((run.coins, run.towers[0].kills), (coins + 5, 1))
+        self.assertEqual((run.coins, run.towers[0].kills), (coins + 4, 1))
         self.assertFalse(run.fallen_skeletons)
         self.assertFalse(run.enemies)
         restored.tick_enemies(0.1)

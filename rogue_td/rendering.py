@@ -5,6 +5,8 @@ import pygame
 from .enemy_types import ENEMY_TYPES
 from .tower_menu import menu_options, menu_layout
 from .account import TOWER_COSTS, LOADOUT_LIMIT
+from .tower_catalog import (LEGACY_TOWERS, MINT_WAVE_GOLD, MINT_KILL_GOLD,
+                            BEACON_DAMAGE, BEACON_RATE)
 from .config import (
     VERSION,
     SCREEN_W,
@@ -114,7 +116,7 @@ class RenderingMixin:
                     r.grid[gy][gx] == 2
                     and self.selected_tkey
                     and r.unlocked.get(self.selected_tkey, False)
-                    and r.coins >= self.specs[self.selected_tkey].base_cost
+                    and r.coins >= self.purchase_cost(self.selected_tkey)
                 )
                 pygame.draw.rect(
                     self.screen,
@@ -127,7 +129,7 @@ class RenderingMixin:
                 and r.unlocked.get(self.selected_tkey, False)
             ):
                 spec = self.specs[self.selected_tkey]
-                preview_rng = spec.rng + int(r.relics.get("global_rng", 0.0))
+                preview_rng = spec.rng if spec.role != "attack" else spec.rng + int(r.relics.get("global_rng", 0.0))
                 pygame.draw.circle(
                     self.screen,
                     (200, 200, 220),
@@ -350,11 +352,11 @@ class RenderingMixin:
             add("0: test wave 50")
         add(f"Boss tokens: {self.profile.currency}", color=(245, 210, 130), gap=8)
         add("Towers" if run.legacy_loadout else "Your Loadout", self.font_big, gap=6)
-        order = list(self.specs) if run.legacy_loadout else run.loadout
+        order = LEGACY_TOWERS if run.legacy_loadout else run.loadout
         for i, key in enumerate(order, 1):
             spec = self.specs[key]
             locked = not run.unlocked.get(key, False)
-            label = f"[{i}] {spec.name} ${spec.base_cost}" + (" (LOCKED)" if locked else "")
+            label = f"[{i}] {spec.name} ${self.purchase_cost(key)}" + (" (LOCKED)" if locked else "")
             if self.selected_tkey == key:
                 label = "> " + label
             add(label, color=(150, 150, 160) if locked else COL_TEXT)
@@ -362,7 +364,13 @@ class RenderingMixin:
         if self.selected_tkey and run.ui_mode == "none" and selected is None:
             spec = self.specs[self.selected_tkey]
             add("Build Preview", self.font_big, gap=6)
-            add(f"{spec.name} — Cost {spec.base_cost}")
+            add(f"{spec.name} — Cost {self.purchase_cost(spec.key)}")
+            if spec.role == "economy":
+                add(f"+{MINT_KILL_GOLD} gold / nearby final kill; +{MINT_WAVE_GOLD} per completed wave")
+            elif spec.role == "support":
+                add(f"+{BEACON_DAMAGE:.0%} damage / +{BEACON_RATE:.0%} fire rate aura")
+            elif spec.pierce:
+                add(f"Armor penetration: {spec.pierce:.0%}")
             add(f"Damage: {spec.dmg * (1 + run.relics.get('global_dmg', 0)):.1f}")
             add(f"Rate: {spec.rof * (1 + run.relics.get('global_rof', 0)):.2f}/s | Range: {spec.rng + int(run.relics.get('global_rng', 0))}")
             if spec.splash:
@@ -375,12 +383,22 @@ class RenderingMixin:
             damage, rate, reach = self.calc_stats(selected)
             add("Selected tower", self.font_big, gap=6)
             add(f"{spec.name} #{selected.label_idx} | Level {selected.level}")
-            add(f"Targeting: {selected.target_mode}")
-            add(f"Priority: {selected.prio}")
-            add(f"Damage {damage:.1f} | Rate {rate:.2f}/s")
-            add(f"Range {reach} | Kills {selected.kills}")
-            add(f"Lifetime damage {selected.dmg_done:.0f}")
-            add(f"Shots {selected.shots} | Hits {selected.hits}")
+            if spec.role == "economy":
+                add(f"Range {reach} | Gold earned {selected.gold_generated}")
+                add(f"+{MINT_KILL_GOLD + selected.income_upgrade}/kill | +{MINT_WAVE_GOLD + 2 * selected.income_upgrade}/wave")
+                add(f"Nearby kills credited: {selected.support_assists}")
+            elif spec.role == "support":
+                add(f"Range {reach} | Strongest aura only")
+                add(f"+{BEACON_DAMAGE + .05 * selected.aura_upgrade:.0%} damage / +{BEACON_RATE + .03 * selected.aura_upgrade:.0%} rate")
+            else:
+                add(f"Targeting: {selected.target_mode}")
+                add(f"Priority: {selected.prio}")
+                add(f"Damage {damage:.1f} | Rate {rate:.2f}/s")
+                add(f"Range {reach} | Kills {selected.kills}")
+                add(f"Lifetime damage {selected.dmg_done:.0f}")
+                add(f"Shots {selected.shots} | Hits {selected.hits}")
+                if spec.pierce:
+                    add(f"Armor penetration {min(.9, spec.pierce + selected.armor_pierce):.0%}")
             if selected.tkey == "poison":
                 add(f"Poison potency {selected.poison_bonus:g}")
             if selected.tkey == "chain":
@@ -580,8 +598,8 @@ class RenderingMixin:
 
     def loadout_rows(self):
         """Shared row hitboxes for the collection and pre-run selection."""
-        return [(key, pygame.Rect(140, 140 + i * 61, 780, 53),
-                 pygame.Rect(934, 140 + i * 61, 206, 53))
+        return [(key, pygame.Rect(140, 130 + i * 46, 780, 43),
+                 pygame.Rect(934, 130 + i * 46, 206, 43))
                 for i, key in enumerate(self.specs)]
 
     def draw_loadout(self):
@@ -590,7 +608,7 @@ class RenderingMixin:
         self.screen.blit(self.font_big.render(title, True, COL_TEXT), (140, 26))
         status = f"Boss tokens: {self.profile.currency}   |   Equipped: {len(self.loadout_draft)}/{LOADOUT_LIMIT} | All slots unlocked"
         self.screen.blit(self.font.render(status, True, (245, 210, 130)), (140, 67))
-        self.screen.blit(self.font_small.render("Click tower / press 1–7 to toggle. Click unlock / Shift+number to buy.", True, COL_TEXT), (140, 100))
+        self.screen.blit(self.font_small.render("Click tower / press 1–9, 0 to toggle. Click unlock / Shift+number to buy.", True, COL_TEXT), (140, 100))
         for i, (key, rect, buy) in enumerate(self.loadout_rows(), 1):
             spec = self.specs[key]
             owned = key in self.profile.unlocked
@@ -598,18 +616,26 @@ class RenderingMixin:
             pygame.draw.rect(self.screen, (47, 70, 61) if chosen else (36, 43, 55), rect, border_radius=5)
             pygame.draw.rect(self.screen, spec.color, (rect.x + 12, rect.y + 13, 26, 26), border_radius=4)
             slot = f"Slot {self.loadout_draft.index(key)+1}" if chosen else "Unlocked" if owned else "Locked"
-            label = f"[{i}] {spec.name} — {slot}"
+            label = f"[{i % 10}] {spec.name} — {slot}"
             self.screen.blit(self.font.render(label, True, COL_TEXT), (rect.x + 50, rect.y + 5))
-            stats = f"Cost {spec.base_cost} coins | Damage {spec.dmg:g} | Rate {spec.rof:g}/s | Range {spec.rng}"
-            self.screen.blit(self.font_small.render(stats, True, (175, 189, 208)), (rect.x + 50, rect.y + 30))
+            stats = f"Cost {spec.base_cost} coins | Range {spec.rng}"
+            if spec.role == "economy":
+                stats += " | Gold from kills and completed waves"
+            elif spec.role == "support":
+                stats += " | Nearby damage and fire-rate aura"
+            else:
+                stats += f" | Damage {spec.dmg:g} | Rate {spec.rof:g}/s"
+                if spec.pierce:
+                    stats += f" | {spec.pierce:.0%} pierce"
+            self.screen.blit(self.font_small.render(stats, True, (175, 189, 208)), (rect.x + 50, rect.y + 23))
             cost = TOWER_COSTS[key]
             color = (50, 82, 65) if not owned and self.profile.currency >= cost else (39, 46, 58)
             pygame.draw.rect(self.screen, color, buy, border_radius=5)
             label = "Owned" if owned else f"Unlock: {cost} tokens"
             self.screen.blit(self.font.render(label, True, COL_TEXT), (buy.x + 12, buy.y + 17))
-        self.screen.blit(self.font_small.render(self.loadout_status, True, COL_TEXT), (140, 582))
+        self.screen.blit(self.font_small.render(self.loadout_status, True, COL_TEXT), (140, 600))
         action = "ENTER: Start new run" if self.loadout_start_new else "ENTER: Save loadout"
-        self.screen.blit(self.font.render(action + "   |   ESC: Back", True, COL_TEXT), (140, 625))
+        self.screen.blit(self.font.render(action + "   |   ESC: Back", True, COL_TEXT), (140, 637))
         self.screen.blit(self.font_small.render("Defeat the boss and clear its wave: tokens + a relic choice (every 5 waves).", True, COL_TEXT), (140, 658))
 
     def draw_leaderboards(self):

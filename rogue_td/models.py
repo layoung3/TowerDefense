@@ -27,6 +27,8 @@ class TowerSpec:
     color: Tuple[int, int, int]
     slow: float = 0.0
     splash: int = 0
+    role: str = "attack"
+    pierce: float = 0.0
 
 
 @dataclass
@@ -53,6 +55,12 @@ class Tower:
     label_idx: int = 0
     id: int = 0
     kills: int = 0
+    purchase_price: int = 0
+    gold_generated: int = 0
+    support_assists: int = 0
+    income_upgrade: int = 0
+    aura_upgrade: int = 0
+    placed_wave: int = 0
 
     def base_stats(self, spec: "TowerSpec"):
         dmg = spec.dmg * (1.0 + 0.15 * (self.level - 1) + self.dmg_mod)
@@ -194,3 +202,4 @@ class RunState:
     loadout: List[str] = field(default_factory=list)
     # A boss kill is recorded until the entire wave has resolved.
     boss_defeated: bool = False
+    tower_purchases: Dict[str, int] = field(default_factory=dict)

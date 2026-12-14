@@ -31,7 +31,7 @@ class CombatMixin:
 
     def on_kill(self, t, spec):
         r = self.run
-        r.coins += 5 + r.wave // 3 + int(r.relics.get("coin_kill", 0.0))
+        r.coins += 4 + r.wave // 5 + int(r.relics.get("coin_kill", 0.0))
         r.score += 3 + r.wave // 2
         if t is None:
             return
@@ -80,6 +80,7 @@ class CombatMixin:
                 self.run.fallen_skeletons.append(target)
             else:
                 self.on_kill(tower, self.specs[tower.tkey] if tower is not None else None)
+                self.mint_kill_bonus(target)
                 if target.boss:
                     self.run.boss_defeated = True
 
@@ -94,7 +95,8 @@ class CombatMixin:
         if not splash:
             radius = 5 if spec.key == "cannon" else 3
             self.spawn_projectile(t, target, spec.color, radius=radius)
-        eff = amount * (1.0 - min(0.8, target.armor * (1.0 - t.armor_pierce) / 10.0))
+        pierce = min(0.9, spec.pierce + t.armor_pierce)
+        eff = amount * (1.0 - min(0.8, target.armor * (1.0 - pierce) / 10.0))
         self._register_hit(t, 1)
         self._apply_damage(target, eff, t, (255, 200, 160) if splash else (255, 220, 220))
 
@@ -112,6 +114,8 @@ class CombatMixin:
         r = self.run
         now = r.sim_time
         for t in r.towers:
+            if self.specs[t.tkey].role != "attack":
+                continue
             target, dmg, rof, spec = self.tower_targets(t)
             if not target:
                 continue
