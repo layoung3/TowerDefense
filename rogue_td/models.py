@@ -89,6 +89,10 @@ class Enemy:
     tag_swarm: bool = False
     route_id: int | None = None
     route_index: int = 0
+    barrier: float = 0.0
+    barrier_max: float = 0.0
+    ability_ready_at: float = 0.0
+    summons_left: int = 0
 
 
 @dataclass

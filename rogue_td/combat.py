@@ -82,12 +82,15 @@ class CombatMixin:
         """Credit actual health removed and award each kill exactly once."""
         if target.hp <= 0:
             return
-        damage = min(target.hp, max(0.0, amount))
+        amount = max(0.0, amount)
+        absorbed = min(target.barrier, amount)
+        target.barrier -= absorbed
+        damage = min(target.hp, amount - absorbed)
         target.hp -= damage
         if tower is not None:
-            tower.dmg_done += damage
-        if damage >= 1 or target.hp <= 0:
-            self.spawn_text(*self.enemy_center(target), f"{damage:.0f}", color)
+            tower.dmg_done += damage + absorbed
+        if damage + absorbed >= 1 or target.hp <= 0:
+            self.spawn_text(*self.enemy_center(target), f"{damage + absorbed:.0f}", color)
         if target.hp <= 0:
             self.run.enemies.remove(target)
             self.on_kill(tower, self.specs[tower.tkey] if tower is not None else None)

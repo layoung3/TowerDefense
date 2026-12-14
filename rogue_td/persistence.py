@@ -104,7 +104,7 @@ def _decode_run(payload):
         or not isinstance(run.sim_time, (int, float)) or run.sim_time < 0
         or len(run.grid) != GRID_H or any(len(row) != GRID_W for row in run.grid)
         or not run.starts or not run.exits
-        or run.ui_mode not in ("none", "upgrade", "unlock", "recap", "relic")
+        or run.ui_mode not in ("none", "upgrade", "unlock", "recap", "relic", "wave_info")
     ):
         raise ValueError("Invalid run state")
     if run.spawn_lanes:

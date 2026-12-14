@@ -382,3 +382,42 @@ class GameTests(unittest.TestCase):
         self.assertFalse(run.show_arrows)
         self.assertTrue(self.game.save_run())
         self.assertFalse(RogueTD().run.show_arrows)
+
+    def test_wave_budget_preview_and_boss_rotation(self):
+        run = self.new_run("Multi Entrances", 123)
+        seen_bosses = set()
+        for wave in range(1, 31):
+            groups = self.game.composition_for_wave(wave)
+            count = self.game.base_wave_params(wave)[0]
+            self.assertEqual(sum(g.count for g in groups if not g.boss), count)
+            self.assertEqual(groups, self.game.composition_for_wave(wave))
+            if wave % 5 == 0:
+                seen_bosses.add(self.game.boss_for_wave(wave))
+                self.assertEqual(self.game.next_boss_warning(wave - 3)[0], wave)
+        self.assertEqual(len(seen_bosses), 3)
+        self.assertNotEqual(self.game.wave_modifier(8)[0], "Normal")
+        self.assertIn("healer", [g.etype for g in self.game.composition_for_wave(6)])
+
+    def test_new_enemy_abilities_and_boss_barrier(self):
+        run = self.new_run()
+        for key in ("grunt", "healer", "regenerator", "commander", "aegis_keeper", "brood_marshal"):
+            self.game.spawn_enemy(0, SpawnGroup(key, 1, 100, 0,
+                                               boss=key in ("aegis_keeper", "brood_marshal")))
+        grunt, healer, regen, commander, aegis, brood = run.enemies
+        grunt.hp = regen.hp = 50
+        self.game.tick_enemy_ability(regen, 1)
+        self.assertEqual(regen.hp, 52)
+        self.assertEqual(self.game.movement_multiplier(grunt), 1.15)
+        run.sim_time = 3
+        self.game.tick_enemy_ability(healer, 1)
+        self.assertEqual(grunt.hp, 62)
+        tower = Tower("arrow", 1, 1)
+        self.game.deal_damage(tower, aegis, 20, self.game.specs["arrow"])
+        self.assertEqual((aegis.hp, aegis.barrier), (100, 15))
+        run.sim_time = 5
+        self.game.tick_enemy_ability(brood, 1)
+        escort = run.enemies[-1]
+        self.assertEqual((escort.route_id, escort.route_index), (brood.route_id, brood.route_index))
+        self.assertEqual(brood.summons_left, 1)
+        self.assertTrue(self.game.save_run())
+        self.assertEqual(RogueTD().run.enemies, run.enemies)

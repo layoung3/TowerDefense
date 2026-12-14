@@ -2,18 +2,18 @@
 
 import math
 import random
-from collections import (
-    defaultdict,
-)
-from typing import (
-    List,
-)
 from .config import (
     BUILD,
     COMBAT,
 )
 from .models import SpawnGroup
 from .spawning import plan_spawns
+from .enemy_types import ENEMY_TYPES, BOSS_TYPES
+
+# Modifier name, health multiplier, speed multiplier, spawn-gap multiplier.
+WAVE_MODIFIERS = (("Rush", 1.0, 1.20, 1.0),
+                  ("Fortified", 1.20, 1.0, 1.0),
+                  ("Surge", 1.0, 1.0, 0.70))
 
 
 class WaveMixin:
@@ -40,60 +40,57 @@ class WaveMixin:
         spd = (1.02 + 0.02 * (speed_wave - 1)) * (0.95 + 0.05 * diff_mul)
         return (count, hp, spd)
 
+    def wave_modifier(self, wave):
+        if wave >= 8 and wave % 4 == 0 and wave % 5 != 0:
+            return WAVE_MODIFIERS[((self.run.map_seed or 0) + wave // 4) % len(WAVE_MODIFIERS)]
+        return ("Normal", 1.0, 1.0, 1.0)
+
+    def boss_for_wave(self, wave):
+        if wave % 5 != 0:
+            return None
+        return BOSS_TYPES[((self.run.map_seed or 0) + wave // 5 - 1) % len(BOSS_TYPES)]
+
+    def next_boss_warning(self, wave):
+        boss_wave = ((wave + 4) // 5) * 5
+        if boss_wave - wave <= 3:
+            return boss_wave, ENEMY_TYPES[self.boss_for_wave(boss_wave)]
+        return None
+
     def composition_for_wave(self, wave):
+        """Seeded varied roster; normal enemy budget is unchanged."""
         count, hp, spd = self.base_wave_params(wave)
-        groups: List[SpawnGroup] = []
-        grunt = int(count * 0.6)
-        runner = int(count * 0.2) if wave >= 3 and wave % 2 == 0 else 0
-        tank = int(count * 0.15) if wave >= 5 and wave % 3 == 0 else 0
-        shield = int(count * 0.12) if wave >= 7 and wave % 4 == 0 else 0
-        swarm = int(count * 0.25) if wave >= 9 and wave % 2 == 1 else 0
-        used = grunt + runner + tank + shield + swarm
-        if used < count:
-            grunt += count - used
-        # Enemy: Grunt
-        if grunt > 0:
-            groups.append(SpawnGroup("grunt", grunt, hp, spd, armor=0.0))
-        # Enemy: Runner
-        if runner > 0:
-            groups.append(SpawnGroup("runner", runner, hp * 0.6, spd * 1.55, armor=0.0))
-        # Enemy: Tank
-        if tank > 0:
-            groups.append(SpawnGroup("tank", tank, hp * 1.9, spd * 0.68, armor=0.0))
-        # Enemy: Shield
-        if shield > 0:
-            groups.append(SpawnGroup("shield", shield, hp * 1.2, spd * 0.92, armor=3.0))
-        # Enemy: Swarm
-        if swarm > 0:
-            groups.append(SpawnGroup("swarm", swarm, hp * 0.5, spd * 1.25, armor=0.0))
-        # Enemy: Boss
-        if wave % 5 == 0:
-            groups.append(
-                SpawnGroup("boss", 1, hp * 3.0, spd * 1.05, armor=3.0, boss=True)
-            )
+        rng = random.Random(((self.run.map_seed or 0) << 16) ^ wave)
+        _, health_mod, speed_mod, _ = self.wave_modifier(wave)
+        # Introduce support enemies gradually; guarantee their first appearance.
+        counts = {}
+        for key, unlock_wave in (("healer", 6), ("regenerator", 8), ("commander", 12)):
+            if wave >= unlock_wave and (wave == unlock_wave or rng.random() < 0.55):
+                counts[key] = 1
+        basic = [("grunt", 6)]
+        for key, first, weight in (("runner", 3, 2), ("tank", 5, 1.5),
+                                   ("shield", 7, 1.2), ("swarm", 9, 2)):
+            if wave >= first:
+                basic.append((key, weight))
+        for key in rng.choices([key for key, _ in basic],
+                               weights=[weight for _, weight in basic],
+                               k=count - sum(counts.values())):
+            counts[key] = counts.get(key, 0) + 1
+        groups = []
+        for key, spec in ENEMY_TYPES.items():
+            if counts.get(key):
+                groups.append(SpawnGroup(key, counts[key], hp * spec.hp * health_mod,
+                                         spd * spec.speed * speed_mod, spec.armor))
+        boss = self.boss_for_wave(wave)
+        if boss:
+            spec = ENEMY_TYPES[boss]
+            groups.append(SpawnGroup(boss, 1, hp * spec.hp, spd * spec.speed,
+                                     spec.armor, boss=True))
         return groups
 
     def preview_text_for_wave(self, wave):
         groups = self.composition_for_wave(wave)
-        agg = defaultdict(lambda: [0, 0.0, 0.0, 0.0])
-        for g in groups:
-            agg[g.etype][0] += g.count
-            agg[g.etype][1] += g.hp * g.count
-            agg[g.etype][2] += g.speed * g.count
-            agg[g.etype][3] += g.armor * g.count
-        lines = []
-        for et in ["grunt", "runner", "tank", "shield", "swarm", "boss"]:
-            if et in agg:
-                c, H, S, A = agg[et]
-                H /= c
-                S /= c
-                A /= c
-                name = et.capitalize()
-                lines.append(
-                    f"{name}: x{c}  HP {int(H)}  SPD {S:.2f}"
-                    + (f"  ARM {A:.1f}" if A > 0 else "")
-                )
-        return (lines, groups)
+        return ([f"{ENEMY_TYPES[g.etype].name}: x{g.count} HP {int(g.hp)} SPD {g.speed:.2f}"
+                 for g in groups], groups)
 
     def spawn_gap_for_wave(self, wave, rng=None):
         rng = rng if rng is not None else random
@@ -110,7 +107,7 @@ class WaveMixin:
         gap = rng.uniform(min_gap, max_gap)
         if rng.random() < 0.22:
             gap += rng.uniform(0.35, 1.35)
-        return gap
+        return gap * self.wave_modifier(wave)[3]
 
     def start_is_clear(self, start_index, etype=None):
         r = self.run

@@ -2,6 +2,7 @@
 
 from .config import COMBAT
 from .routing import choose_route
+from .enemy_types import ENEMY_TYPES
 from .models import (
     Enemy,
     SpawnGroup,
@@ -57,7 +58,56 @@ class EnemyMixin:
         else:
             # Preserve existing saved runs on their original maps.
             e.path_goal = self.enemy_to_exit(e)
+        self.initialize_enemy_ability(e)
         r.enemies.append(e)
+
+    def initialize_enemy_ability(self, enemy):
+        ability = ENEMY_TYPES[enemy.etype].ability
+        if ability == "barrier":
+            enemy.barrier = enemy.barrier_max = enemy.max_hp * 0.35
+        elif ability == "heal":
+            enemy.ability_ready_at = self.run.sim_time + 3
+        elif ability == "summon":
+            enemy.ability_ready_at = self.run.sim_time + 5
+            enemy.summons_left = 2
+
+    def tick_enemy_ability(self, enemy, dt):
+        run = self.run
+        ability = ENEMY_TYPES[enemy.etype].ability
+        now = run.sim_time
+        # Enemy: Regenerator
+        if ability == "regenerate":
+            enemy.hp = min(enemy.max_hp, enemy.hp + enemy.max_hp * 0.02 * dt)
+        # Enemy: Healer
+        elif ability == "heal" and now >= enemy.ability_ready_at:
+            enemy.ability_ready_at = now + 3
+            for ally in run.enemies:
+                if ally is not enemy and not ally.boss and (
+                    abs(ally.gx - enemy.gx) + abs(ally.gy - enemy.gy) <= 3
+                ):
+                    ally.hp = min(ally.max_hp, ally.hp + ally.max_hp * 0.12)
+        # Boss: Brood Marshal — escorts inherit the current route, not a new one.
+        elif ability == "summon" and enemy.summons_left and now >= enemy.ability_ready_at:
+            enemy.ability_ready_at = now + 5
+            enemy.summons_left -= 1
+            hp = enemy.max_hp * 0.12
+            escort = Enemy(enemy.gx, enemy.gy, hp, hp, enemy.speed * 1.3,
+                           etype="swarm", path_goal=enemy.path_goal,
+                           progress=enemy.progress, id=run.next_enemy_id,
+                           route_id=enemy.route_id, route_index=enemy.route_index,
+                           tag_fast=True, tag_swarm=True)
+            run.next_enemy_id += 1
+            run.enemies.append(escort)
+
+    def movement_multiplier(self, enemy):
+        # Enemy: Commander — aura does not stack or affect bosses/the commander.
+        if not enemy.boss and enemy.etype != "commander" and any(
+            ally.etype == "commander" and
+            abs(ally.gx - enemy.gx) + abs(ally.gy - enemy.gy) <= 3
+            for ally in self.run.enemies
+        ):
+            return 1.15
+        return 1.0
 
     def remaining_route(self, enemy):
         """Distance along the assigned lane, not a shortcut across the grid."""
@@ -85,7 +135,8 @@ class EnemyMixin:
                     continue
                 e.dots = [effect for effect in e.dots if effect.until > now]
             slow_mod = 1.0 - e.slow_amount if e.slow_until > now and not e.boss else 1.0
-            spd = e.speed * slow_mod
+            self.tick_enemy_ability(e, dt)
+            spd = e.speed * slow_mod * self.movement_multiplier(e)
             e.progress += spd * dt
             while e.progress >= 1.0:
                 e.progress -= 1.0

@@ -2,6 +2,7 @@
 
 import time
 import pygame
+from .enemy_types import ENEMY_TYPES
 from .config import (
     VERSION,
     SCREEN_W,
@@ -220,7 +221,8 @@ class RenderingMixin:
             size = T - margin * 2
 
             if e.boss:
-                pygame.draw.rect(self.screen, COL_BOSS, (px + 4, py + 4, T - 8, T - 8))
+                color = ENEMY_TYPES[e.etype].color if e.etype != "boss" else COL_BOSS
+                pygame.draw.rect(self.screen, color, (px + 4, py + 4, T - 8, T - 8))
                 pygame.draw.rect(
                     self.screen, (255, 230, 120), (px + 4, py + 4, T - 8, T - 8), 2
                 )
@@ -287,6 +289,10 @@ class RenderingMixin:
                 offsets = [(-small, -small), (small, -small), (0, small)]
                 for ox, oy in offsets:
                     pygame.draw.circle(self.screen, col, (cx + ox, cy + oy), small)
+            elif e.etype in ("healer", "regenerator", "commander"):
+                pygame.draw.circle(self.screen, ENEMY_TYPES[e.etype].color, (cx, cy), size // 2)
+                label = self.font_small.render({"healer": "+", "regenerator": "R", "commander": "C"}[e.etype], True, (20, 24, 30))
+                self.screen.blit(label, label.get_rect(center=(cx, cy)))
             else:
                 col = COL_ENEMY
                 pygame.draw.rect(
@@ -296,6 +302,9 @@ class RenderingMixin:
             pygame.draw.rect(self.screen, COL_HP_BG, (px + 4, py + T - 9, T - 8, 6))
             w = int((T - 8) * max(0.0, min(1.0, e.hp / max(1.0, e.max_hp))))
             pygame.draw.rect(self.screen, COL_HP, (px + 4, py + T - 9, w, 6))
+            if e.barrier > 0:
+                shield_width = int((T - 8) * e.barrier / max(1, e.barrier_max))
+                pygame.draw.rect(self.screen, (100, 210, 255), (px + 4, py + 1, shield_width, 3))
 
     def draw_texts(self):
         for ft in self.ftexts:
@@ -339,7 +348,7 @@ class RenderingMixin:
                 self.screen.blit(self.font_small.render(line, True, COL_TEXT), (x, y))
                 y += 18
             y += 6
-        controls = "1-7 select | T targeting | Y priority | U upgrade | R unlock | M reroll map | SPACE start | RMB sell | F toggle 2x | A arrows | S save | ESC menu"
+        controls = "1-7 select | T targeting | Y priority | U upgrade | R unlock | M reroll map | SPACE start | RMB sell | F toggle 2x | A arrows | I wave info | S save | ESC menu"
         if self.debug:
             controls += " | 0 test wave 50"
         if not r.ranked:
@@ -715,6 +724,42 @@ class RenderingMixin:
             (cx - 120, cy + 40),
         )
 
+    def draw_wave_brief(self):
+        run = self.run
+        y = 646
+        modifier = self.wave_modifier(run.wave)[0]
+        text = f"Wave {run.wave}: {modifier} | I: wave details (pauses combat)"
+        self.screen.blit(self.font_small.render(text, True, COL_TEXT), (MARGIN_X, y))
+        warning = self.next_boss_warning(run.wave)
+        if warning:
+            wave, spec = warning
+            label = f"Boss wave {wave}: {spec.name} — {spec.description}"
+            for index, line in enumerate(self._wrap(label, self.font_small, SCREEN_W - SIDEBAR_W - 48)):
+                self.screen.blit(self.font_small.render(line, True, (255, 215, 125)),
+                                 (MARGIN_X, y + 19 + index * 18))
+
+    def draw_wave_info(self):
+        run = self.run
+        self.dim_background(175)
+        x, y, width, height = 150, 65, 980, 590
+        pygame.draw.rect(self.screen, COL_PANEL, (x, y, width, height))
+        pygame.draw.rect(self.screen, (90, 90, 110), (x, y, width, height), 2)
+        self.screen.blit(self.font_big.render(f"Wave {run.wave} — {self.wave_modifier(run.wave)[0]}", True, COL_TEXT), (x + 20, y + 14))
+        yy = y + 55
+        _, groups = self.preview_text_for_wave(run.wave)
+        for group in groups:
+            spec = ENEMY_TYPES[group.etype]
+            line = f"{spec.name} x{group.count} | HP {group.hp:.0f} | Speed {group.speed:.2f} | Armor {group.armor:g}"
+            self.screen.blit(self.font.render(line, True, spec.color), (x + 20, yy))
+            yy += 23
+            self.screen.blit(self.font_small.render(spec.description, True, COL_TEXT), (x + 35, yy))
+            yy += 27
+        warning = self.next_boss_warning(run.wave)
+        if warning:
+            wave, spec = warning
+            self.screen.blit(self.font.render(f"Boss wave {wave}: {spec.name}", True, (255, 215, 125)), (x + 20, y + height - 74))
+        self.screen.blit(self.font_small.render("I / ESC: close and resume", True, COL_TEXT), (x + 20, y + height - 32))
+
     def draw_game(self):
         self.screen.fill(COL_BG)
         self.draw_grid()
@@ -723,3 +768,7 @@ class RenderingMixin:
         self.draw_enemies()
         self.draw_texts()
         self.draw_sidebar()
+        if self.run.ui_mode == "none":
+            self.draw_wave_brief()
+        elif self.run.ui_mode == "wave_info":
+            self.draw_wave_info()

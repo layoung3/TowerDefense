@@ -66,6 +66,13 @@ class InputMixin:
             if ev.key == pygame.K_a:
                 r.show_arrows = not r.show_arrows
                 return
+            if r.ui_mode == "wave_info":
+                if ev.key in (pygame.K_i, pygame.K_ESCAPE):
+                    r.ui_mode = "none"
+                return
+            if ev.key == pygame.K_i and r.ui_mode == "none":
+                r.ui_mode = "wave_info"
+                return
             if r.ui_mode == "upgrade":
                 if ev.key in (pygame.K_ESCAPE, pygame.K_BACKSPACE):
                     r.ui_mode = "none"
