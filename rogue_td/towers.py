@@ -76,7 +76,7 @@ class TowerMixin:
             + tower.aura_upgrade
             + tower.armor_pierce / 0.1
         )
-        return int(35 + 12 * (tower.level - 1) + 14 * investment)
+        return round(35 + 12 * (tower.level - 1) + 14 * investment)
 
     def support_range(self, tower):
         return min(SUPPORT_RANGE_CAP, self.specs[tower.tkey].rng + tower.rng_mod)
@@ -85,17 +85,25 @@ class TowerMixin:
     def within_range(tower, x, y, radius):
         return (tower.gx - x) ** 2 + (tower.gy - y) ** 2 <= radius ** 2
 
-    def beacon_bonuses(self, tower):
+    def beacon_strength(self, beacon):
+        levels = beacon.level - 1
+        return (BEACON_DAMAGE + 0.05 * beacon.aura_upgrade + 0.01 * levels,
+                BEACON_RATE + 0.03 * beacon.aura_upgrade + 0.01 * levels)
+
+    def active_beacon(self, tower):
         # Only the strongest aura applies; support towers cannot buff each other.
         if self.specs[tower.tkey].role != "attack":
-            return 0.0, 0.0
+            return None
         beacons = [b for b in self.run.towers if b.tkey == "beacon"
                    and self.within_range(b, tower.gx, tower.gy, self.support_range(b))]
-        if not beacons:
-            return 0.0, 0.0
-        strongest = max(beacons, key=lambda b: (b.aura_upgrade, -b.id))
-        return (BEACON_DAMAGE + 0.05 * strongest.aura_upgrade,
-                BEACON_RATE + 0.03 * strongest.aura_upgrade)
+        return max(beacons, key=lambda b: (*self.beacon_strength(b), -b.id), default=None)
+
+    def beacon_bonuses(self, tower):
+        beacon = self.active_beacon(tower)
+        return self.beacon_strength(beacon) if beacon else (0.0, 0.0)
+
+    def mint_payout(self, mint):
+        return MINT_WAVE_GOLD + 2 * mint.income_upgrade + mint.level - 1
 
     def mint_kill_bonus(self, enemy):
         """A final kill pays at most one nearby Mint, including poison kills."""
@@ -108,13 +116,14 @@ class TowerMixin:
         self.run.coins += bonus
         mint.gold_generated += bonus
         mint.support_assists += 1
+        self.gain_tower_xp(mint)
 
     def mint_wave_income(self):
         # No last-second placement payout: Mint must be present before wave start.
         total = 0
         for mint in self.run.towers:
             if mint.tkey == "mint" and mint.placed_wave < self.run.wave:
-                payout = MINT_WAVE_GOLD + 2 * mint.income_upgrade
+                payout = self.mint_payout(mint)
                 mint.gold_generated += payout
                 total += payout
         return total

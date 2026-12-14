@@ -371,8 +371,12 @@ class RenderingMixin:
                 add(f"+{BEACON_DAMAGE:.0%} damage / +{BEACON_RATE:.0%} fire rate aura")
             elif spec.pierce:
                 add(f"Armor penetration: {spec.pierce:.0%}")
-            add(f"Damage: {spec.dmg * (1 + run.relics.get('global_dmg', 0)):.1f}")
-            add(f"Rate: {spec.rof * (1 + run.relics.get('global_rof', 0)):.2f}/s | Range: {spec.rng + int(run.relics.get('global_rng', 0))}")
+            if spec.role == "attack":
+                add(f"Damage: {spec.dmg * (1 + run.relics.get('global_dmg', 0)):.1f}")
+            if spec.role == "attack":
+                add(f"Rate: {spec.rof * (1 + run.relics.get('global_rof', 0)):.2f}/s | Range: {spec.rng + int(run.relics.get('global_rng', 0))}")
+            else:
+                add(f"Support range: {spec.rng}")
             if spec.splash:
                 add(f"Splash: {spec.splash}")
             if spec.slow:
@@ -385,11 +389,13 @@ class RenderingMixin:
             add(f"{spec.name} #{selected.label_idx} | Level {selected.level}")
             if spec.role == "economy":
                 add(f"Range {reach} | Gold earned {selected.gold_generated}")
-                add(f"+{MINT_KILL_GOLD + selected.income_upgrade}/kill | +{MINT_WAVE_GOLD + 2 * selected.income_upgrade}/wave")
+                add(f"+{MINT_KILL_GOLD + selected.income_upgrade}/kill | +{self.mint_payout(selected)}/wave")
                 add(f"Nearby kills credited: {selected.support_assists}")
             elif spec.role == "support":
                 add(f"Range {reach} | Strongest aura only")
-                add(f"+{BEACON_DAMAGE + .05 * selected.aura_upgrade:.0%} damage / +{BEACON_RATE + .03 * selected.aura_upgrade:.0%} rate")
+                damage_bonus, rate_bonus = self.beacon_strength(selected)
+                add(f"+{damage_bonus:.0%} damage / +{rate_bonus:.0%} rate")
+                add(f"Supported kills: {selected.support_assists}")
             else:
                 add(f"Targeting: {selected.target_mode}")
                 add(f"Priority: {selected.prio}")
@@ -397,6 +403,9 @@ class RenderingMixin:
                 add(f"Range {reach} | Kills {selected.kills}")
                 add(f"Lifetime damage {selected.dmg_done:.0f}")
                 add(f"Shots {selected.shots} | Hits {selected.hits}")
+                aura_damage, aura_rate = self.beacon_bonuses(selected)
+                if aura_damage:
+                    add(f"Beacon: +{aura_damage:.0%} damage / +{aura_rate:.0%} rate")
                 if spec.pierce:
                     add(f"Armor penetration {min(.9, spec.pierce + selected.armor_pierce):.0%}")
             if selected.tkey == "poison":
@@ -405,6 +414,9 @@ class RenderingMixin:
                 add(f"Extra bounces {selected.chain_bounces}")
             if selected.tkey == "sniper":
                 add(f"Bonus crit chance {selected.crit_chance:.0%}")
+            if selected.level < 7:
+                xp_needed = 8 + 4 * selected.level + 2 * (selected.level - 1) ** 2
+                add(f"XP: {selected.xp:g}/{xp_needed}")
             add(f"Upgrade cost: {self.upgrade_cost(selected)}", gap=8)
         if run.phase == BUILD and run.ui_mode == "none":
             add("Next Wave Preview", self.font_big, gap=6)
@@ -467,7 +479,7 @@ class RenderingMixin:
             )
         if r.ui_mode == "recap":
             self.dim_background(160)
-            panel_w, panel_h = (820, 440)
+            panel_w, panel_h = (820, 560)
             px, py = (SCREEN_W // 2 - panel_w // 2, SCREEN_H // 2 - panel_h // 2)
             pygame.draw.rect(self.screen, COL_PANEL, (px, py, panel_w, panel_h))
             pygame.draw.rect(self.screen, (90, 90, 110), (px, py, panel_w, panel_h), 2)

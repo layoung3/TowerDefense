@@ -36,17 +36,26 @@ class CombatMixin:
         if t is None:
             return
         t.kills += 1
-        t.xp += 1.0
+        self.gain_tower_xp(t)
         self.spawn_text(
             *self.enemy_center(self._dummy_enemy_for_pos(t.gx, t.gy)),
             "K.O.",
             (255, 220, 120),
         )
-        xp_needed = 8 + 4 * t.level + 2 * (t.level - 1) ** 2
-        if t.xp >= xp_needed and t.level < 7:
-            t.level += 1
-            t.xp = 0.0
-            self.log(f"{spec.name} #{t.label_idx} leveled to {t.level}!")
+        beacon = self.active_beacon(t)
+        if beacon is not None:
+            beacon.support_assists += 1
+            self.gain_tower_xp(beacon)
+
+    def gain_tower_xp(self, tower):
+        if tower.level >= 7:
+            return
+        tower.xp += 1
+        xp_needed = 8 + 4 * tower.level + 2 * (tower.level - 1) ** 2
+        if tower.xp >= xp_needed:
+            tower.level += 1
+            tower.xp -= xp_needed
+            self.log(f"{self.specs[tower.tkey].name} #{tower.label_idx} leveled to {tower.level}!")
 
     def _dummy_enemy_for_pos(self, gx, gy):
         return Enemy(gx, gy, 1, 1, 0.0)

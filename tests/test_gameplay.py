@@ -256,11 +256,13 @@ class GameTests(unittest.TestCase):
         # Recreate the CP02A save shape, which lacked source IDs and ranking.
         data["schema"] = 2
         old = data["run"]
-        for key in ("ranked", "next_tower_id", "next_enemy_id", "route_plan", "route_policy", "map_seed", "show_arrows", "spawn_lanes", "fallen_skeletons", "run_id", "legacy_loadout", "loadout"):
+        for key in ("ranked", "next_tower_id", "next_enemy_id", "route_plan", "route_policy", "map_seed", "show_arrows", "spawn_lanes", "fallen_skeletons", "run_id", "legacy_loadout", "loadout", "tower_purchases"):
             old.pop(key)
         for t in old["towers"]:
             t.pop("id")
             t.pop("kills")
+            for field in ("purchase_price", "gold_generated", "support_assists", "income_upgrade", "aura_upgrade", "placed_wave"):
+                t.pop(field)
         for e in old["enemies"]:
             e.pop("slow_amount")
             e.pop("route_id")
@@ -784,3 +786,114 @@ class GameTests(unittest.TestCase):
         self.assertTrue(restored.profile_read_only)
         self.assertFalse(restored.save_loadout(["arrow"]))
         self.assertEqual(Path(PROFILE_PATH).read_text(), "{broken")
+
+    def test_copy_price_refunds_and_saved_purchase_history(self):
+        run = self.new_run()
+        run.coins = 1000
+        tower = self.place_arrow()
+        self.assertEqual(tower.purchase_price, 50)
+        self.assertEqual(self.game.purchase_cost("arrow"), 60)
+        self.assertEqual(self.game.purchase_cost("cannon"), 90)
+        x, y = next((x, y) for y, row in enumerate(run.grid) for x, tile in enumerate(row)
+                    if tile == 2 and (x, y) != (tower.gx, tower.gy))
+        self.game.place_tower(x, y)
+        self.assertEqual(run.towers[-1].purchase_price, 60)
+        self.assertEqual(self.game.purchase_cost("arrow"), 70)
+        coins = run.coins
+        self.game.sell_tower(x, y)
+        self.assertEqual(run.coins, coins + 36)
+        self.assertEqual(self.game.purchase_cost("arrow"), 70)
+        self.assertTrue(self.game.save_run())
+        restored = RogueTD()
+        self.assertEqual(restored.purchase_cost("arrow"), 70)
+        self.assertEqual(restored.run.tower_purchases, {"arrow": 2})
+
+    def support_run(self):
+        self.game.profile.currency = 20
+        for key in ("mint", "beacon", "ballista"):
+            self.assertTrue(self.game.purchase_tower(key))
+        self.game.new_run("Single Path", ["arrow", "mint", "beacon", "ballista"])
+        run = self.game.run
+        run.coins = 1000
+        # Real placements on the existing map, near the same route segment.
+        pads = [(x,y) for y,row in enumerate(run.grid) for x,cell in enumerate(row) if cell == 2]
+        for x,y in pads:
+            neighbors = [(nx,ny) for nx,ny in pads if (nx,ny) != (x,y) and (nx-x)**2+(ny-y)**2 <= 4]
+            if len(neighbors) >= 3:
+                break
+        for key, (gx, gy) in zip(run.loadout, [(x,y), *neighbors[:3]]):
+            self.game.selected_tkey = key
+            self.game.place_tower(gx, gy)
+        return run
+
+    def test_mint_and_beacon_synergy_and_persistence(self):
+        run = self.support_run()
+        arrow, mint, beacon, ballista = run.towers
+        self.assertEqual(len(run.towers), 4)
+        self.game.open_loadout(False)
+        self.game.draw_loadout()
+        self.game.state = "game"
+        dmg, rate, reach = self.game.calc_stats(arrow)
+        self.assertAlmostEqual(dmg, 9 * 1.15)
+        self.assertAlmostEqual(rate, 1.3 * 1.10)
+        # Overlapping support towers do not duplicate a kill bonus or stack auras.
+        second = Tower("mint", mint.gx, mint.gy, id=99, income_upgrade=1)
+        second_beacon = Tower("beacon", beacon.gx, beacon.gy, id=100)
+        run.towers.extend([second, second_beacon])
+        self.assertAlmostEqual(self.game.calc_stats(arrow)[0], dmg)
+        self.game.spawn_enemy(0, SpawnGroup("skeleton", 1, 10, 0))
+        enemy = run.enemies[0]
+        enemy.gx, enemy.gy = mint.gx, mint.gy
+        coins = run.coins
+        self.game.deal_damage(arrow, enemy, 100, self.game.specs["arrow"])
+        self.assertEqual(run.coins, coins)
+        run.sim_time = 3
+        self.game.revive_skeletons()
+        self.game.deal_damage(arrow, enemy, 100, self.game.specs["arrow"])
+        self.assertEqual(run.coins - coins, 7)
+        self.assertEqual((mint.gold_generated, second.gold_generated), (0, 3))
+        self.assertEqual((beacon.support_assists, second_beacon.support_assists), (1, 0))
+        self.assertEqual(second.xp, 1)
+        run.towers.remove(second)
+        run.towers.remove(second_beacon)
+        self.game.selected_tkey = None
+        self.game.place_tower(mint.gx, mint.gy)
+        self.game.open_upgrades()
+        self.game.draw_game()
+        self.game.apply_upgrade_choice(0)
+        self.assertEqual(mint.income_upgrade, 1)
+        self.game.place_tower(beacon.gx, beacon.gy)
+        self.game.open_upgrades()
+        self.game.apply_upgrade_choice(0)
+        self.assertAlmostEqual(self.game.calc_stats(arrow)[0], 9 * 1.20)
+        self.game.start_wave()
+        # A newly built mid-wave Mint cannot collect the passive payout.
+        pads = [(x,y) for y,row in enumerate(run.grid) for x,cell in enumerate(row) if cell == 2
+                and not any((t.gx,t.gy)==(x,y) for t in run.towers)]
+        self.game.selected_tkey = "mint"
+        self.game.place_tower(*pads[0])
+        late = run.towers[-1]
+        for group in run.spawn_groups:
+            group.count = 0
+        run.spawn_lanes.clear()
+        coins = run.coins
+        self.resolve_test_wave(self.game)
+        self.assertEqual(mint.gold_generated, 8)
+        self.assertEqual(late.gold_generated, 0)
+        self.assertGreater(run.coins, coins)
+        self.assertTrue(self.game.save_run())
+        restored = RogueTD()
+        self.assertEqual(restored.run.towers, run.towers)
+        self.assertEqual(restored.run.tower_purchases, run.tower_purchases)
+
+    def test_ballista_penetration_and_support_towers_do_not_shoot(self):
+        run = self.support_run()
+        arrow, mint, beacon, ballista = run.towers
+        self.game.spawn_enemy(0, SpawnGroup("iron_warden", 1, 1000, 0, armor=5, boss=True))
+        enemy = run.enemies[0]
+        self.game.deal_damage(ballista, enemy, 100, self.game.specs["ballista"])
+        self.assertAlmostEqual(enemy.hp, 925)
+        run.towers = [mint, beacon]
+        enemy.gx, enemy.gy = mint.gx, mint.gy
+        self.game.tick_towers(1)
+        self.assertEqual((mint.shots, beacon.shots, enemy.hp), (0, 0, 925))
