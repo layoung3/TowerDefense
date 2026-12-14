@@ -1,5 +1,6 @@
 """Representative behavior tests for the modular game, using headless SDL."""
 
+import json
 import os
 import random
 import tempfile
@@ -250,3 +251,93 @@ class GameTests(unittest.TestCase):
         self.assertEqual(self.game.get_board("Single Path", "Hard"), [])
         self.assertFalse(Path("td_leaderboards.json").exists())
         self.game.draw_leaderboards()
+
+    def test_schema_two_save_migrates_without_inventing_poison_credit(self):
+        run = self.new_run()
+        tower = self.place_arrow()
+        self.game.spawn_enemy(0, SpawnGroup("grunt", 1, 20, 1))
+        run.enemies[0].dots = [PoisonEffect(2.0, 5.0, tower.id, 0)]
+        self.assertTrue(self.game.save_run())
+        data = json.loads(Path(SAVE_PATH).read_text())
+        # Recreate the CP02A save shape, which lacked source IDs and ranking.
+        data["schema"] = 2
+        old = data["run"]
+        for key in ("ranked", "next_tower_id", "next_enemy_id"):
+            old.pop(key)
+        for t in old["towers"]:
+            t.pop("id")
+            t.pop("kills")
+        for e in old["enemies"]:
+            e.pop("slow_amount")
+            e["dots"] = [[d["dps"], d["until"]] for d in e["dots"]]
+        Path(SAVE_PATH).write_text(json.dumps(data), encoding="utf-8")
+        restored = RogueTD()
+        self.assertIsNotNone(restored.run)
+        self.assertFalse(restored.run.ranked)
+        self.assertEqual(restored.run.coins, run.coins)
+        self.assertEqual(restored.run.enemies[0].dots[0].tower_id, 0)
+        self.assertTrue(restored.save_run())
+        self.assertEqual(json.loads(Path(SAVE_PATH).read_text())["schema"], 3)
+
+    def test_poison_from_sold_tower_cannot_credit_replacement(self):
+        run = self.new_run()
+        tower = self.place_arrow()
+        self.game.spawn_enemy(0, SpawnGroup("grunt", 1, 1, 0))
+        enemy = run.enemies[0]
+        enemy.dots = [PoisonEffect(2.0, 2.5, tower.id, 0)]
+        self.game.sell_tower(tower.gx, tower.gy)
+        self.game.place_tower(tower.gx, tower.gy)
+        replacement = run.towers[0]
+        self.assertNotEqual(replacement.id, tower.id)
+        coins = run.coins
+        run.sim_time = 1.0
+        self.game.tick_enemies(1.0)
+        self.assertNotIn(enemy, run.enemies)
+        self.assertEqual(run.coins - coins, 5)
+        self.assertEqual((replacement.kills, replacement.xp, replacement.dmg_done), (0, 0, 0))
+
+    def test_two_modes_through_boss_and_relic_wave(self):
+        # A deterministic budget-limited smoke playthrough, not a balance benchmark.
+        self.game.diff_sel = 0
+        for mode, seed in (("Single Path", 12345), ("Multi Entrances", 2026)):
+            with self.subTest(mode=mode):
+                run = self.new_run(mode, seed)
+                path = [(x, y) for y, row in enumerate(run.grid)
+                        for x, tile in enumerate(row) if tile == 1]
+                pads = [(x, y) for y, row in enumerate(run.grid)
+                        for x, tile in enumerate(row) if tile == 2]
+                for wave in range(1, 11):
+                    # Spend only earned coins. Prefer coverage of less defended tiles.
+                    while run.coins >= self.game.specs["arrow"].base_cost:
+                        kind = "cannon" if wave >= 4 and run.coins >= 90 else "arrow"
+                        spec = self.game.specs[kind]
+                        occupied = {(t.gx, t.gy) for t in run.towers}
+                        available = [p for p in pads if p not in occupied]
+                        if not available:
+                            break
+                        def coverage(p):
+                            return sum(
+                                1 / (1 + sum((x-t.gx)**2 + (y-t.gy)**2 <=
+                                             self.game.specs[t.tkey].rng**2
+                                             for t in run.towers))
+                                for x, y in path
+                                if (x-p[0])**2 + (y-p[1])**2 <= spec.rng**2
+                            )
+                        x, y = max(available, key=coverage)
+                        self.game.selected_tkey = kind
+                        self.game.place_tower(x, y)
+                    self.game.start_wave()
+                    for _ in range(5000):
+                        self.game.update_game(0.1)
+                        if run.wave > wave or self.game.state != "game":
+                            break
+                    self.assertEqual(run.wave, wave + 1, (mode, wave, run.lives))
+                    self.assertGreater(run.lives, 0)
+                    self.assertEqual(run.ui_mode, "recap")
+                    self.game.draw_game()
+                    self.game.handle_game_event(
+                        pygame.event.Event(pygame.KEYDOWN, key=pygame.K_RETURN))
+                    if wave == 10:
+                        self.assertEqual(run.ui_mode, "relic")
+                        self.game.apply_relic_choice(0)
+                print(f"Smoke playthrough: {mode}; 10 waves cleared; {run.lives} lives remaining")
