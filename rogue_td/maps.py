@@ -301,30 +301,30 @@ class MapMixin:
             grid[y][x] = 1
 
     def _connect_to_any_path(self, grid, w, h, start, rng):
-        x, y = start
-        grid[y][x] = 1
-        for _ in range(w * h * 6):
-            for nx, ny in neighbors4(x, y):
-                if (
-                    0 <= nx < w
-                    and 0 <= ny < h
-                    and (grid[ny][nx] == 1)
-                    and ((nx, ny) != (x, y))
-                ):
-                    return
-            dirs = [(1, 0), (-1, 0), (0, 1), (0, -1)]
-            if x <= 2:
-                dirs = [(1, 0), (0, 1), (0, -1)]
-            if x >= w - 3:
-                dirs = [(-1, 0), (0, 1), (0, -1)]
-            if y <= 2:
-                dirs = [(0, 1), (1, 0), (-1, 0)]
-            if y >= h - 3:
-                dirs = [(0, -1), (1, 0), (-1, 0)]
-            dx, dy = random.choice(dirs)
-            x = clamp(x + dx, 1, w - 2)
-            y = clamp(y + dy, 1, h - 2)
-            grid[y][x] = 1
+        # Find a connection to the existing network, not to tiles created
+        # during this search. Random neighbor order varies equally short links.
+        existing = {(x, y) for y in range(h) for x in range(w)
+                    if grid[y][x] == 1}
+        if start in existing:
+            return
+        queue = deque([start])
+        parents = {start: None}
+        while queue:
+            cell = queue.popleft()
+            if cell in existing:
+                while cell is not None:
+                    x, y = cell
+                    grid[y][x] = 1
+                    cell = parents[cell]
+                return
+            neighbors = neighbors4(*cell)
+            rng.shuffle(neighbors)
+            for nx, ny in neighbors:
+                point = (nx, ny)
+                if 1 <= nx < w - 1 and 1 <= ny < h - 1 and point not in parents:
+                    parents[point] = cell
+                    queue.append(point)
+        raise ValueError("Cannot connect entrance or exit to the existing path")
 
     def new_map(self, mode):
         w, h = (GRID_W, GRID_H)
