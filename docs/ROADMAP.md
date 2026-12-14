@@ -62,3 +62,7 @@ CP03C and CP04A–E are implemented in the development cycle; see [CP04 notes](C
 ### CP05 — owner feedback and progression
 
 Scrollable right sidebar, no placement hover preview while inactive, Escape cancels placement before returning to menu. Permanent profile, boss currency and four-slot pre-run loadouts are implemented; see [CP05](CP05.md). CP06 tower specializations and new towers remain deferred until the CP05 preview is reviewed.
+
+### CP05D release decision
+
+Owner approved CP04/CP05 integration after moving token rewards to successful boss-wave completion and offering a relic on every defeated boss wave. Four equipment slots are available from the start; more may be introduced as the tower roster grows, potentially as permanent unlocks. Do not implement extra slots or CP06 yet.

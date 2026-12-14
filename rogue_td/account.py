@@ -101,9 +101,11 @@ class AccountMixin:
             return True
         return self.commit_profile(profile)
 
-    def award_boss_currency(self, enemy):
+    def award_boss_currency(self):
+        """Pay only after a defeated boss's entire wave has resolved."""
         run = self.run
-        if (not enemy.boss or not run.ranked or self.debug or not run.run_id
+        if (not run.boss_defeated or not self.wave_ready_to_finish()
+                or not run.ranked or self.debug or not run.run_id
                 or run.legacy_loadout or run.wave < 5 or run.wave % 5):
             return 0
         claimed = self.profile.boss_claims.get(run.run_id, [])
@@ -115,5 +117,5 @@ class AccountMixin:
         profile.boss_claims.setdefault(run.run_id, []).append(run.wave)
         if not self.commit_profile(profile):
             return 0
-        self.log(f"Boss defeated! +{amount} boss token{'s' if amount != 1 else ''}.")
+        self.log(f"Boss wave cleared! +{amount} boss token{'s' if amount != 1 else ''}.")
         return amount

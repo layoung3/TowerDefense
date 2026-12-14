@@ -192,3 +192,5 @@ class RunState:
     run_id: str = ""
     legacy_loadout: bool = True
     loadout: List[str] = field(default_factory=list)
+    # A boss kill is recorded until the entire wave has resolved.
+    boss_defeated: bool = False

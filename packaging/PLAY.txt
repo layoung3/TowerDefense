@@ -26,7 +26,7 @@ D: change difficulty on the leaderboard screen.
 MAPS: Single Path, Multi Entrances and Branching Path. Follow the arrows
 and the entrance-to-goal legend. The seed identifies the generated map.
 Use a separate extracted folder from earlier builds. This preview writes
-schema-7 saves; earlier builds cannot load them.
+schema-8 saves; earlier builds cannot load them.
 
 Saved runs and local leaderboard records are written beside the executable.
 The original v1.5.9 game and its saves are not modified.
@@ -38,7 +38,9 @@ licensed; bundled third-party components retain their own licenses.
 
 PERMANENT PROGRESSION
 New Game opens the loadout screen. Choose 1–4 unlocked towers before playing.
-Boss tokens are earned on defeat of each boss in a new ranked run (1 at
-wave 5, 2 at wave 10, etc.). Spend them in Tower Collection / Loadout.
+All four slots are available immediately. Boss tokens are earned only after
+defeating the boss and completing its entire wave in a new ranked run (1 at
+wave 5, 2 at wave 10, etc.). Every such wave offers a relic choice. Spend
+tokens in Tower Collection / Loadout.
 Keep rogue_td_profile.json when moving to a newer extracted folder.
 Older saved runs keep the legacy tower rules and do not award boss tokens.

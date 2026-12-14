@@ -124,6 +124,7 @@ class WaveMixin:
         if not r or r.phase != BUILD or r.ui_mode != "none":
             return
         r.phase = COMBAT
+        r.boss_defeated = False
         r.wave_clear_at = 0.0
         r.enemies.clear()
         r.fallen_skeletons.clear()
@@ -143,8 +144,21 @@ class WaveMixin:
                                    r.map_seed or 0, r.wave, r.sim_time,
                                    self.spawn_gap_for_wave)
 
+    def wave_ready_to_finish(self):
+        r = self.run
+        return (r.phase == COMBAT and r.lives > 0
+                and bool(r.spawn_groups)
+                and all(group.count <= 0 for group in r.spawn_groups)
+                and not any(lane.pending for lane in r.spawn_lanes)
+                and not r.enemies and not r.fallen_skeletons
+                and 0 < r.wave_clear_at <= r.sim_time)
+
     def finish_wave(self):
         r = self.run
+        if not self.wave_ready_to_finish():
+            return
+        boss_reward = r.wave % 5 == 0 and r.boss_defeated
+        tokens = self.award_boss_currency() if boss_reward else 0
         r.phase = BUILD
         r.spawn_lanes.clear()
         r.wave_clear_at = 0.0
@@ -154,6 +168,8 @@ class WaveMixin:
         r.score += 55 + 14 * r.wave
         just_cleared = r.wave
         r.wave += 1
-        self.log(f"Wave cleared! +{reward} coins")
-        r.ui_data["pending_relic"] = just_cleared % 10 == 0
+        self.log(f"Wave cleared! +{reward} coins" + (f" | +{tokens} boss tokens" if tokens else ""))
+        r.ui_data["pending_relic"] = boss_reward
+        r.ui_data["boss_tokens"] = tokens
+        r.boss_defeated = False
         self.open_recap_modal()

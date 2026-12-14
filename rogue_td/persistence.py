@@ -165,7 +165,7 @@ class PersistenceMixin:
             schema = data["schema"]
             if schema == 2:
                 payload = _migrate_schema_two(data["run"])
-            elif schema in (3, 4, 5, 6, SAVE_SCHEMA):
+            elif schema in (3, 4, 5, 6, 7, SAVE_SCHEMA):
                 payload = data["run"]
             else:
                 raise ValueError("Unsupported save schema")
@@ -173,6 +173,10 @@ class PersistenceMixin:
                 # Pre-CP05 runs retain their in-run unlocks and cannot earn account tokens.
                 payload = {**payload, "run_id": "", "legacy_loadout": True, "loadout": []}
             run = _decode_run(payload)
+            if schema < 8 and run.phase == COMBAT and run.wave % 5 == 0:
+                # CP05C paid at boss death. Preserve existing claims, but never
+                # infer a kill from a missing boss (it may have escaped).
+                run.boss_defeated = run.wave in self.profile.boss_claims.get(run.run_id, [])
             selected = data.get("selected_tkey")
             if selected is not None and selected not in self.specs:
                 raise ValueError("Unknown selected tower")

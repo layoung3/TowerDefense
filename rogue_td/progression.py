@@ -177,6 +177,7 @@ class ProgressionMixin:
             "top": top_sorted,
             "by_type": by_type,
             "pending_relic": r.ui_data.get("pending_relic", False),
+            "boss_tokens": r.ui_data.get("boss_tokens", 0),
         }
 
     def open_relic_modal(self):

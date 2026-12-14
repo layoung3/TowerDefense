@@ -281,7 +281,7 @@ class GameTests(unittest.TestCase):
         self.assertTrue(restored.run.unlocked["frost"])
         self.assertEqual(restored.profile.currency, 0)
         self.assertTrue(restored.save_run())
-        self.assertEqual(json.loads(Path(SAVE_PATH).read_text())["schema"], 7)
+        self.assertEqual(json.loads(Path(SAVE_PATH).read_text())["schema"], 8)
 
     def test_poison_from_sold_tower_cannot_credit_replacement(self):
         run = self.new_run()
@@ -343,9 +343,10 @@ class GameTests(unittest.TestCase):
                     self.game.draw_game()
                     self.game.handle_game_event(
                         pygame.event.Event(pygame.KEYDOWN, key=pygame.K_RETURN))
-                    if wave == 10:
+                    if wave % 5 == 0:
                         self.assertEqual(run.ui_mode, "relic")
                         self.game.apply_relic_choice(0)
+                self.assertEqual(self.game.profile.boss_claims[run.run_id], [5, 10, 15])
                 print(f"Smoke playthrough: {mode} / {run.difficulty}; 15 waves cleared; {run.lives} lives remaining")
 
     def test_explicit_routes_follow_both_branches_and_resume(self):
@@ -539,7 +540,7 @@ class GameTests(unittest.TestCase):
         self.assertEqual(sum(g.count for g in restored.run.spawn_groups), remaining)
         validate_schedule(restored.run.spawn_lanes, restored.run.spawn_groups, len(run.starts))
         self.assertTrue(restored.save_run())
-        self.assertEqual(json.loads(Path(SAVE_PATH).read_text())["schema"], 7)
+        self.assertEqual(json.loads(Path(SAVE_PATH).read_text())["schema"], 8)
 
     def test_targeting_and_priority_menu_choices(self):
         run = self.new_run()
@@ -645,33 +646,96 @@ class GameTests(unittest.TestCase):
         self.game.handle_game_event(pygame.event.Event(pygame.KEYDOWN, key=pygame.K_ESCAPE))
         self.assertEqual(self.game.state, "menu")
 
+    def resolve_test_wave(self, game):
+        # Exercise the actual wave-clear delay rather than granting rewards directly.
+        game.tick_enemies(0)
+        game.run.sim_time += 2
+        game.tick_enemies(0)
+
     def test_boss_tokens_persist_and_cannot_be_reclaimed(self):
         run = self.new_run()
         run.wave = 5
         tower = self.place_arrow()
+        self.game.start_wave()
+        for group in run.spawn_groups:
+            group.count = 0
+        run.spawn_lanes.clear()
         self.game.spawn_enemy(0, SpawnGroup("iron_warden", 1, 20, 0, boss=True))
+        self.game.spawn_enemy(0, SpawnGroup("grunt", 1, 20, 0))
         self.assertTrue(self.game.save_run())
         self.game.deal_damage(tower, run.enemies[0], 100, self.game.specs["arrow"])
-        self.assertEqual(self.game.profile.currency, 1)
+        self.assertEqual(self.game.profile.currency, 0)
+        self.assertTrue(run.boss_defeated)
+        self.game.finish_wave()
+        self.assertEqual(run.wave, 5)
+        # Save after the boss dies but before the other enemies are defeated.
+        self.assertTrue(self.game.save_run())
         restored = RogueTD()
-        self.assertEqual(restored.profile.currency, 1)
+        self.assertTrue(restored.run.boss_defeated)
+        self.assertEqual(restored.profile.currency, 0)
         restored.deal_damage(restored.run.towers[0], restored.run.enemies[0], 100, restored.specs["arrow"])
+        self.resolve_test_wave(restored)
         self.assertEqual(restored.profile.currency, 1)
-        restored.run.wave = 10
-        restored.spawn_enemy(0, SpawnGroup("aegis_keeper", 1, 20, 0, boss=True))
-        restored.deal_damage(restored.run.towers[0], restored.run.enemies[0], 100, restored.specs["arrow"])
-        self.assertEqual(restored.profile.currency, 3)
-        self.assertTrue(restored.purchase_tower("frost"))
-        self.assertEqual(restored.profile.currency, 2)
-        self.assertFalse(restored.purchase_tower("frost"))
-        self.assertFalse(restored.purchase_tower("sniper"))
-        self.assertTrue(restored.save_loadout(["frost", "arrow"]))
+        self.assertTrue(restored.run.ui_data["pending_relic"])
+        self.assertEqual(restored.run.ui_data["boss_tokens"], 1)
+        # Reloading the pre-clear save cannot claim the same boss wave twice.
+        replay = RogueTD()
+        replay.deal_damage(replay.run.towers[0], replay.run.enemies[0], 100, replay.specs["arrow"])
+        self.resolve_test_wave(replay)
+        self.assertEqual(replay.profile.currency, 1)
+        self.assertTrue(replay.run.ui_data["pending_relic"])
+        replay.run.wave = 10
+        replay.run.ui_mode = "none"
+        replay.run.ui_data.clear()
+        replay.start_wave()
+        for group in replay.run.spawn_groups:
+            group.count = 0
+        replay.run.spawn_lanes.clear()
+        replay.spawn_enemy(0, SpawnGroup("aegis_keeper", 1, 20, 0, boss=True))
+        replay.deal_damage(replay.run.towers[0], replay.run.enemies[0], 100, replay.specs["arrow"])
+        self.assertEqual(replay.profile.currency, 1)
+        self.resolve_test_wave(replay)
+        self.assertEqual(replay.profile.currency, 3)
+        self.assertTrue(replay.purchase_tower("frost"))
+        self.assertEqual(replay.profile.currency, 2)
+        self.assertFalse(replay.purchase_tower("frost"))
+        self.assertFalse(replay.purchase_tower("sniper"))
+        self.assertTrue(replay.save_loadout(["frost", "arrow"]))
         again = RogueTD()
         self.assertEqual(again.profile.loadout, ["frost", "arrow"])
         self.assertEqual(again.profile.currency, 2)
-        # Previously saved runs do not gain a tower purchased later.
         self.assertFalse(again.run.unlocked["frost"])
         self.assertEqual(again.run.loadout, ["arrow", "cannon"])
+
+    def test_boss_wave_reward_requires_survival_and_boss_defeat(self):
+        for case in ("boss_escaped", "lost_after_boss", "pending_skeleton"):
+            run = self.new_run()
+            run.wave = 10
+            tower = self.place_arrow()
+            self.game.start_wave()
+            for group in run.spawn_groups:
+                group.count = 0
+            run.spawn_lanes.clear()
+            self.game.spawn_enemy(0, SpawnGroup("iron_warden", 1, 10, 0, boss=True))
+            boss = run.enemies[0]
+            if case == "boss_escaped":
+                boss.gx, boss.gy = boss.path_goal
+                self.resolve_test_wave(self.game)
+                self.assertEqual(run.wave, 11)
+                self.assertFalse(run.ui_data["pending_relic"])
+            else:
+                self.game.deal_damage(tower, boss, 100, self.game.specs["arrow"])
+                if case == "lost_after_boss":
+                    run.lives = 0
+                    self.game.finish_wave()
+                    self.assertEqual(run.wave, 10)
+                else:
+                    self.game.spawn_enemy(0, SpawnGroup("skeleton", 1, 10, 0))
+                    self.game.deal_damage(tower, run.enemies[0], 100, self.game.specs["arrow"])
+                    self.resolve_test_wave(self.game)
+                    self.assertEqual(run.wave, 10)
+                    self.assertTrue(run.fallen_skeletons)
+            self.assertEqual(self.game.profile.currency, 0)
 
     def test_loadout_menu_and_slot_restrictions(self):
         self.game.profile.currency = 20
@@ -701,8 +765,15 @@ class GameTests(unittest.TestCase):
         run = self.new_run()
         run.wave = 5
         tower = self.place_arrow()
+        self.game.start_wave()
+        for group in run.spawn_groups:
+            group.count = 0
+        run.spawn_lanes.clear()
         self.game.spawn_enemy(0, SpawnGroup("iron_warden", 1, 20, 0, boss=True))
         self.game.deal_damage(tower, run.enemies[0], 100, self.game.specs["arrow"])
+        self.resolve_test_wave(self.game)
+        self.assertEqual(run.wave, 6)
+        self.assertTrue(run.ui_data["pending_relic"])
         self.assertEqual(self.game.profile.currency, 0)
         self.assertFalse(Path(PROFILE_PATH).exists())
         Path(PROFILE_PATH).write_text("{broken", encoding="utf-8")

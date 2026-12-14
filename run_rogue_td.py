@@ -49,9 +49,24 @@ def smoke_test(receipt):
                 raise RuntimeError("Packaged load failed")
             # Verify permanent progression inside the actual frozen application.
             restored.run.wave = 5
+            restored.run.ui_mode = "none"
+            restored.run.ui_data.clear()
+            restored.start_wave()
+            for group in restored.run.spawn_groups:
+                group.count = 0
+            restored.run.spawn_lanes.clear()
             restored.spawn_enemy(0, SpawnGroup("iron_warden", 1, 10, 0, boss=True))
+            restored.spawn_enemy(0, SpawnGroup("grunt", 1, 10, 0))
             tower = restored.run.towers[0]
             restored.deal_damage(tower, restored.run.enemies[0], 100, restored.specs[tower.tkey])
+            if restored.profile.currency != 0:
+                raise RuntimeError("Packaged reward paid before wave completion")
+            restored.deal_damage(tower, restored.run.enemies[0], 100, restored.specs[tower.tkey])
+            restored.tick_enemies(0)
+            restored.run.sim_time += 2
+            restored.tick_enemies(0)
+            if not restored.run.ui_data.get("pending_relic") or restored.run.wave != 6:
+                raise RuntimeError("Packaged boss-wave relic reward failed")
             if restored.profile.currency != 1 or not restored.purchase_tower("frost"):
                 raise RuntimeError("Packaged boss reward or unlock failed")
             if not restored.save_loadout(["arrow", "frost"]):

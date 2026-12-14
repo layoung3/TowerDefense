@@ -24,7 +24,7 @@ Menu: arrow keys, Enter, D for difficulty. Game: 1–7 select towers, left click
 
 ## Map layouts
 
-Single Path is a winding single route. Branching Path splits one entrance into two alternate lanes that rejoin or lead to separate goals. Multi Entrances generates two or three entrances with one to three destinations, including independent lanes, merging paths and split networks; destinations can be assigned per entrance or selected by weighted routes. Arrows show allowed travel directions, S/G labels identify entrances and goals, and the map seed is displayed below the grid. The entrance-to-goal legend shows destination chances. Existing saves retain their layout and routing; new schema-7 saves cannot be opened in earlier versions. Use separate folders for different versions if you need to retain older saves.
+Single Path is a winding single route. Branching Path splits one entrance into two alternate lanes that rejoin or lead to separate goals. Multi Entrances generates two or three entrances with one to three destinations, including independent lanes, merging paths and split networks; destinations can be assigned per entrance or selected by weighted routes. Arrows show allowed travel directions, S/G labels identify entrances and goals, and the map seed is displayed below the grid. The entrance-to-goal legend shows destination chances. Existing saves retain their layout and routing; new schema-8 saves cannot be opened in earlier versions. Use separate folders for different versions if you need to retain older saves.
 
 ## Testing and legacy comparison
 
@@ -42,4 +42,4 @@ Tower menus (U/T/Y) use mouse clicks, number shortcuts or arrow keys and Enter. 
 
 ## Permanent progression (CP05)
 
-From New Game, choose up to four unlocked towers. The Tower Collection lets you spend boss tokens earned on boss defeats (wave 5 = 1, wave 10 = 2, etc.). Arrow and Cannon are free starters; new runs no longer unlock towers with run coins. The local profile `rogue_td_profile.json` is stored beside your executable; copy it to a newer extracted folder to retain tokens, unlocks and loadout. Existing pre-CP05 saves keep their original in-run unlock behavior and do not earn tokens. See [CP05](docs/CP05.md).
+From New Game, choose up to four unlocked towers, with all four slots available immediately. The Tower Collection lets you spend boss tokens earned only after defeating the boss and completing its entire wave (wave 5 = 1, wave 10 = 2, etc.). Every successfully defeated boss wave also offers a relic choice. Arrow and Cannon are free starters; new runs no longer unlock towers with run coins. The local profile `rogue_td_profile.json` is stored beside your executable; copy it to a newer extracted folder to retain tokens, unlocks and loadout. Existing pre-CP05 saves keep their original in-run unlock behavior and do not earn tokens. See [CP05](docs/CP05.md).

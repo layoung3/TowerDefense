@@ -519,6 +519,9 @@ class RenderingMixin:
                     )
                 oy += 20
             hint = "Press ENTER or ESC to close"
+            tokens = r.ui_data.get("boss_tokens", 0)
+            if tokens:
+                hint = f"+{tokens} boss tokens | ENTER/ESC: close"
             if r.ui_data.get("pending_relic", False):
                 hint += " — then choose a Relic"
             self.screen.blit(
@@ -585,7 +588,7 @@ class RenderingMixin:
         self.screen.fill(COL_BG)
         title = "Choose Your Loadout" if self.loadout_start_new else "Tower Collection"
         self.screen.blit(self.font_big.render(title, True, COL_TEXT), (140, 26))
-        status = f"Boss tokens: {self.profile.currency}   |   Slots: {len(self.loadout_draft)}/{LOADOUT_LIMIT}"
+        status = f"Boss tokens: {self.profile.currency}   |   Equipped: {len(self.loadout_draft)}/{LOADOUT_LIMIT} free slots"
         self.screen.blit(self.font.render(status, True, (245, 210, 130)), (140, 67))
         self.screen.blit(self.font_small.render("Click tower / press 1–7 to toggle. Click unlock / Shift+number to buy.", True, COL_TEXT), (140, 100))
         for i, (key, rect, buy) in enumerate(self.loadout_rows(), 1):
@@ -607,7 +610,7 @@ class RenderingMixin:
         self.screen.blit(self.font_small.render(self.loadout_status, True, COL_TEXT), (140, 582))
         action = "ENTER: Start new run" if self.loadout_start_new else "ENTER: Save loadout"
         self.screen.blit(self.font.render(action + "   |   ESC: Back", True, COL_TEXT), (140, 625))
-        self.screen.blit(self.font_small.render("Boss rewards: wave 5 = 1 token, wave 10 = 2, wave 15 = 3, and so on.", True, COL_TEXT), (140, 658))
+        self.screen.blit(self.font_small.render("Defeat the boss and clear its wave: tokens + a relic choice (every 5 waves).", True, COL_TEXT), (140, 658))
 
     def draw_leaderboards(self):
         self.screen.fill(COL_BG)
